@@ -1,10 +1,10 @@
 Third-party notices and licenses
 
 JustType's original code, user interface, and documentation are released
-under the MIT License in the root LICENSE file.
+under the AGPL-3.0 License in the root LICENSE file.
 
 The following data files are derived from third-party sources and retain
-their original licenses. The MIT License does not apply to these files.
+their original licenses. The AGPL-3.0 License does not apply to these files.
 
 1. cangjie.json — MIT
 

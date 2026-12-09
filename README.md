@@ -66,6 +66,6 @@ python3 serve.py 8092
 
 ## 授權
 
-- 程式碼與原創文件：MIT License（見 `LICENSE`）
+- 程式碼與原創文件：AGPL-3.0 License（見 `LICENSE`）
 - `cangjie.json`：MIT
 - 詳見 `NOTICE` 與 `LICENSES/`
