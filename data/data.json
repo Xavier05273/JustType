@@ -94,7 +94,7 @@
       },
       {
         "id": "cw_019",
-        "text": "部署",
+        "text": "安排",
         "category": "daily"
       },
       {
@@ -104,27 +104,27 @@
       },
       {
         "id": "cw_021",
-        "text": "計算機",
+        "text": "電腦",
         "category": "technology"
       },
       {
         "id": "cw_022",
-        "text": "行動電話",
+        "text": "手機",
         "category": "technology"
       },
       {
         "id": "cw_023",
-        "text": "網際網路",
+        "text": "網路",
         "category": "technology"
       },
       {
         "id": "cw_024",
-        "text": "程式軟體",
+        "text": "相機",
         "category": "technology"
       },
       {
         "id": "cw_025",
-        "text": "應用程式",
+        "text": "遙控器",
         "category": "technology"
       },
       {
@@ -139,22 +139,22 @@
       },
       {
         "id": "cw_028",
-        "text": "顯示器",
+        "text": "螢幕",
         "category": "technology"
       },
       {
         "id": "cw_029",
-        "text": "列印機",
+        "text": "印表機",
         "category": "technology"
       },
       {
         "id": "cw_030",
-        "text": "攝像機",
+        "text": "隨身碟",
         "category": "technology"
       },
       {
         "id": "cw_031",
-        "text": "耳麥",
+        "text": "藍牙耳機",
         "category": "technology"
       },
       {
@@ -164,17 +164,17 @@
       },
       {
         "id": "cw_033",
-        "text": "蓄電池",
+        "text": "行動電源",
         "category": "technology"
       },
       {
         "id": "cw_034",
-        "text": "電纜",
+        "text": "延長線",
         "category": "technology"
       },
       {
         "id": "cw_035",
-        "text": "無線路由器",
+        "text": "分享器",
         "category": "technology"
       },
       {
@@ -184,22 +184,22 @@
       },
       {
         "id": "cw_037",
-        "text": "智能手錶",
+        "text": "智慧手錶",
         "category": "technology"
       },
       {
         "id": "cw_038",
-        "text": "擴充插槽",
+        "text": "吹風機",
         "category": "technology"
       },
       {
         "id": "cw_039",
-        "text": "磁碟機",
+        "text": "除濕機",
         "category": "technology"
       },
       {
         "id": "cw_040",
-        "text": "光碟片",
+        "text": "清淨機",
         "category": "technology"
       },
       {
@@ -2934,7 +2934,7 @@
       },
       {
         "id": "ss_092",
-        "text": "這個功能有點問題，需要工程師來看一下。",
+        "text": "這台機器好像有點問題，需要請師傅來看一下。",
         "category": "work"
       },
       {
@@ -3084,7 +3084,7 @@
       },
       {
         "id": "awp_006",
-        "text": "公司最近導入了新的專案軟體，起初大家都不習慣，難免有些抱怨。經過一個月的磨合，團隊進度變得一目了然，誰負責哪項任務都十分清晰。主管不再頻繁開會追進度，整體工作效率提升不少。",
+        "text": "社區最近啟用了新的智慧包裹櫃，起初長輩們都不太習慣，難免有些手忙腳亂。經過一個月的適應，大家發現隨時都能下樓取件，再也不用配合管理員的班表。不僅省去排隊簽收的麻煩，鄰里之間也多了不少交流話題。",
         "category": "technology"
       },
       {
@@ -3244,7 +3244,7 @@
       },
       {
         "id": "awp_038",
-        "text": "公司最近全面改採雲端辦公系統，員工無論身在何處都能即時協同作業。多人同時在線上編輯文件、同步更新專案進度，大幅降低溝通成本。無紙化流程兼顧效率與環保，讓辦公模式更靈活自由。",
+        "text": "家裡最近添購了幾樣智慧家電，讓日常打掃變得輕鬆許多。出門上班前只要設定好定時功能，掃地機器人便會自動清理地板，除濕機也會維持室內乾爽。下班回到家就能享受整潔舒適的環境，省下不少做家事的時間。",
         "category": "technology"
       },
       {
@@ -3269,7 +3269,7 @@
       },
       {
         "id": "awp_043",
-        "text": "學習寫程式就像解開一連串複雜的謎題。初期面對密密麻麻的錯誤訊息常令人感到沮喪挫折，但當耐著性子理清邏輯、修復問題並讓程式順利運行那一刻，所獲得的成就感是任何事物都無可比擬的。",
+        "text": "學習烘焙甜點就像完成一場精細的手作實驗。初期常常因為烤箱溫度沒抓準，烤出塌陷或過焦的蛋糕而感到挫折，但當耐著性子調整比例、掌握火候並順利端出鬆軟香甜的成品那一刻，所獲得的成就感是任何事物都無可比擬的。",
         "category": "learning"
       },
       {
@@ -3547,93 +3547,93 @@
     "texts": [
       {
         "id": "mx_001",
-        "text": "請先確認 PR 裡面的 status code 是否為 200，不要直接 push 到 main branch。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "請問這間咖啡廳的 Wi-Fi 密碼是多少？我手機剛好沒訊號。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_002",
-        "text": "先跑 npm run build，檢查 package.json 有沒有 update 到 v2.1.0。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "我已經把活動照片傳到 Line 群組了，大家記得自己去 download。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_003",
-        "text": "這個 getUserById 函數回傳了 undefined，請幫我看 user_id 欄位是不是沒傳進來。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "結帳時只要掃描桌上的 QR Code，就能直接用行動支付付款。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_004",
-        "text": "伺服器回了 404，不是 500，所以應該是 config.json 路徑寫錯了。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "這部電影的 trailer 看起來超精彩，週末一起去影城看吧。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_005",
-        "text": "昨天 push 的程式有 bug，rollback 到上一版 v1.9.3 再重 deploy 一次。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "我把報名表轉成 PDF 檔寄給你了，印出來簽名就能交件。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_006",
-        "text": "請把 api_key 換掉，剛剛不小心 commit 到 git history 裡面了。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "出門前先用 Google Maps 查一下路況，避開正在塞車的路段。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_007",
-        "text": "我在 local 用 docker compose up 起服務，port 8080 一直被佔住。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "這件外套的 size 好像有點太小，我去櫃檯問問看能不能換大一號。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_008",
-        "text": "這個 isLoading 狀態卡住了，可能是 setTimeout 沒有 clear 掉。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "今天天氣超好，下午去河濱騎 U-Bike 順便買杯咖啡吧。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_009",
-        "text": "先執行 pip install -r requirements.txt，再跑 python main.py 測試。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "我晚上想在家追劇，順便叫 Foodpanda 外送一份炸雞跟飲料。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_010",
-        "text": "今天的 Jenkins build 掛了，錯誤訊息顯示 DATABASE_URL 沒設定。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "這家店的餐點 CP 值很高，難怪每次經過門口都在排隊。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_011",
-        "text": "請把這段 SQL 改成 parameterized query，避免 injection 攻擊。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "如果你晚上有空的話再 call 我，我們約在捷運站出口見面。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_012",
-        "text": "我們把舊的 callback 改成 async/await，程式碼就乾淨多了。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "百貨公司週年慶正在全館 sale，很多保養品都有買一送一。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_013",
-        "text": "升級到 Node.js 20 之後，舊版的 fs.readFile 要換成 fs/promises。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "我剛在 YouTube 看到一個超實用的料理教學，晚餐來試做看看。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_014",
-        "text": "這個 CSS class 叫 btn-primary，手機版要另外加一個 media query。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "記得幫我 check 一下明天高鐵的發車時間，別又差點遲到了。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_015",
-        "text": "凌晨三點的 cron job 失敗了，請查一下 server.log 最後 50 行。",
-        "category": "code",
-        "sub": "工程日常"
+        "text": "週末想去 Costco 採買日用品，順便買一盒大家最愛的烤雞。",
+        "category": "daily",
+        "sub": "生活日常"
       },
       {
         "id": "mx_016",
@@ -3655,7 +3655,7 @@
       },
       {
         "id": "mx_019",
-        "text": "這個 feature 還在 testing 階段，預計下週 Monday 才會 launch。",
+        "text": "這批新品還在試吃階段，預計下週 Monday 才會正式上市。",
         "category": "corporate",
         "sub": "職場辦公"
       },
@@ -3691,7 +3691,7 @@
       },
       {
         "id": "mx_025",
-        "text": "客戶 feedback 還沒回來，我們先把介面改成 beta demo 給內部看。",
+        "text": "客戶的 feedback 還沒回來，我們先把簡報做成 draft 版本給內部看。",
         "category": "corporate",
         "sub": "職場辦公"
       },
@@ -3709,7 +3709,7 @@
       },
       {
         "id": "mx_028",
-        "text": "農曆年前的 release date 卡在 QA，工程師說要多留三天緩衝。",
+        "text": "農曆年前的出貨 date 卡在品管，廠商說要多留三天緩衝。",
         "category": "corporate",
         "sub": "職場辦公"
       },
@@ -3817,7 +3817,7 @@
       },
       {
         "id": "mx_046",
-        "text": "根據最新 WHO 的報告，該演算法的 Accuracy 提升了約 3.5% (p-value < 0.01)。",
+        "text": "根據最新 WHO 的報告，該疫苗的保護力提升了約 3.5% (p-value < 0.01)。",
         "category": "academic",
         "sub": "學術數據"
       },
@@ -3847,7 +3847,7 @@
       },
       {
         "id": "mx_051",
-        "text": "Python 跑的 logistic regression 模型，在 test set 的 AUC 是 0.92。",
+        "text": "這次用 Excel 整理的問卷數據，有效樣本的回收率高達 92%。",
         "category": "academic",
         "sub": "學術數據"
       },
@@ -3871,7 +3871,7 @@
       },
       {
         "id": "mx_055",
-        "text": "AI 的 training accuracy 98.7%，validation accuracy 只有 85.2%。",
+        "text": "這次英文模擬考的成績出爐，全班平均分數為 85.2 分。",
         "category": "academic",
         "sub": "學術數據"
       },
