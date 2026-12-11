@@ -972,6 +972,7 @@ function renderPractice() {
     }
     state.selectionInteractionDuration = Math.max(0, imeDuration);
     state.composing = false;
+    state.compositionStartAt = null;
     state.composingText = "";
     state.composingRawText = "";
     state.composingKeys = [];
@@ -1581,7 +1582,20 @@ function getComposedDisplay(li) {
   const el = state.currentInputEl;
   const val = (el && typeof el.value === "string") ? el.value : (state.inputs[li] || "");
   if (!val) return "";
-  if (!state.composing) return val;
+  if (!state.composing) {
+    // 防禦性處理：部分 Windows/IME/瀏覽器組合下，input 事件會先於 compositionstart 觸發，
+    // 導致組字中的注音符號洩漏進 value（此時 composing=false）。
+    // 若直接以原始長度計算 position，鍵位提示會提前跳到下一個字。
+    // 因此結尾有注音符號時一併剝離；但若目標字在該位置本身就是注音符號（合法內容），則不剝離。
+    const m = val.match(/[ㄅ-ㄩˊˇˋ˙]+$/);
+    if (m) {
+      const stripped = val.slice(0, val.length - m[0].length);
+      const targetChars = Array.from(state.lines[li] || "");
+      const nextTarget = targetChars[stripped.length];
+      if (!nextTarget || !/[ㄅ-ㄩˊˇˋ˙]/.test(nextTarget)) return stripped;
+    }
+    return val;
+  }
 
   const targetLine = state.lines[li] || "";
   const targetChars = Array.from(targetLine);
