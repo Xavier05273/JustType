@@ -1,5 +1,5 @@
 // JustType Service Worker - Offline support and caching
-const CACHE_NAME = "justtype-cache-v8";
+const CACHE_NAME = "justtype-cache-v9";
 
 const CORE_ASSETS = [
   "./",
@@ -74,9 +74,12 @@ self.addEventListener("fetch", (event) => {
   }
 
   const isNavigation = request.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/");
+  // 程式碼與資料也走 Network-First：Stale-While-Revalidate 會讓部署後第一次載入仍跑舊版 app.js，
+  // 導致已修好的 bug（例如鍵位提示提前跳字）在剛打開時重現、重整後才消失。
+  const isCode = /\.(js|css|json|webmanifest)$/.test(url.pathname);
 
-  if (isNavigation) {
-    // Network-First for HTML
+  if (isNavigation || isCode) {
+    // Network-First for HTML / JS / CSS / JSON
     event.respondWith(
       fetch(request)
         .then((networkResponse) => {
@@ -86,7 +89,7 @@ self.addEventListener("fetch", (event) => {
           }
           return networkResponse;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match("index.html")))
+        .catch(() => caches.match(request).then((cached) => cached || (isNavigation ? caches.match("index.html") : Response.error())))
     );
     return;
   }
