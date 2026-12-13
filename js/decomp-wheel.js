@@ -249,11 +249,7 @@ export function buildDecompWheel(container, ch, initialMethod, dictionaries, cal
   const startIdx = Math.max(0, methodIndex(initialMethod));
   container.innerHTML =
     `<span class="decomp-wheel" role="group" aria-label="拆字輸入法滾輪：注音、倉頡、嘸蝦米、速成" tabindex="0">` +
-    `<span class="decomp-wheel-track"></span></span>` +
-    `<span class="decomp-wheel-nav">` +
-    `<button type="button" class="decomp-wheel-prev" aria-label="上一個輸入法">‹</button>` +
-    `<button type="button" class="decomp-wheel-next" aria-label="下一個輸入法">›</button>` +
-    `</span>`;
+    `<span class="decomp-wheel-track"></span></span>`;
   const viewport = container.querySelector(".decomp-wheel");
   const track = container.querySelector(".decomp-wheel-track");
   const cards = DECOMP_METHODS.map((m) => {

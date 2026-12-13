@@ -249,7 +249,10 @@ function isShortMode(modeKey) {
   return modeKey === "words" || modeKey === "sentences";
 }
 
+// 自訂文本（單一文本）與卡鍵專項重練（固定練習字）不適用換題／無盡／多題結算
+const SINGLE_TEXT_MODES = ["custom_text", "bottlenecks"];
 function getModeSettleTarget(modeKey) {
+  if (SINGLE_TEXT_MODES.includes(modeKey)) return 1;
   const defaults = { words: 10, sentences: 5 };
   const defaultVal = defaults[modeKey] !== undefined ? defaults[modeKey] : 1;
   const custom = loadJSON(LS_SETTLE_COUNT, {});
@@ -267,6 +270,7 @@ function setModeSettleTarget(modeKey, val) {
 }
 
 function isEndlessEnabled(modeKey) {
+  if (SINGLE_TEXT_MODES.includes(modeKey)) return false;
   const pref = loadJSON(LS_ENDLESS, {});
   return pref && pref[modeKey] === true;
 }
@@ -278,7 +282,7 @@ function setEndlessEnabled(modeKey, val) {
 }
 
 function isEndlessApplicable(modeKey) {
-  return true;
+  return !SINGLE_TEXT_MODES.includes(modeKey);
 }
 
 function getCurrentLayout() {
@@ -296,7 +300,18 @@ function isOnKeyboardEnabled() {
 
 // ---- 自訂文本處理 ----
 function getCustomTextRaw() {
-  return localStorage.getItem(LS_CUSTOM_TEXT) || "";
+  const raw = localStorage.getItem(LS_CUSTOM_TEXT) || "";
+  // 清除舊版遺留：卡鍵專項重練曾誤寫入自訂文本，現已獨立，發現即移除
+  if (raw.includes("卡鍵專項重練")) {
+    try {
+      const o = JSON.parse(raw);
+      if (o && o.title === "卡鍵專項重練") {
+        localStorage.removeItem(LS_CUSTOM_TEXT);
+        return "";
+      }
+    } catch {}
+  }
+  return raw;
 }
 
 function parseCustomText(raw) {
@@ -577,6 +592,25 @@ function bindCarousel() {
     setCarouselTarget(carousel.selected - 1));
   if (carouselNext) carouselNext.addEventListener("click", () =>
     setCarouselTarget(carousel.selected + 1));
+
+  // 首頁鍵盤操作：← → 切換關卡、Enter 進入目前關卡
+  document.addEventListener("keydown", (e) => {
+    if (!carousel || !homeView || homeView.classList.contains("hidden")) return;
+    if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (document.querySelector(".overlay:not(.hidden)")) return;
+    const t = e.target;
+    if (t && t.closest && t.closest("input, textarea, select, button, [contenteditable]")) return;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setCarouselTarget(carousel.selected - 1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setCarouselTarget(carousel.selected + 1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      onCardClicked(carousel.selected);
+    }
+  });
 }
 
 // ---- 打字狀態與題目流程 ----
@@ -615,6 +649,10 @@ function showPractice() {
   if (changeCustomTextBtn) {
     changeCustomTextBtn.classList.toggle("hidden", state.modeKey !== "custom_text");
   }
+  const restartBtnEl = $("#restartBtn");
+  if (restartBtnEl) {
+    restartBtnEl.classList.toggle("hidden", SINGLE_TEXT_MODES.includes(state.modeKey));
+  }
 }
 
 // 英文誤入保護：自動攔截並消除誤打英文字母，不作廢整題
@@ -643,7 +681,7 @@ function triggerEnglishProtection() {
     const currentVal = inputEl.value || "";
     const cleaned = currentVal.replace(/[a-zA-Z]+/g, "");
     inputEl.value = cleaned;
-    state.inputs[state.lineIdx] = cleaned;
+    state.inputs[state.lineIdx] = inputPrefix(state.lineIdx) + cleaned;
     inputEl.classList.remove("input-shake");
     void inputEl.offsetWidth;
     inputEl.classList.add("input-shake");
@@ -757,7 +795,7 @@ function startRound(modeKey) {
   let titleText = mode ? mode.title : (isBottlenecks ? "卡鍵專項" : modeKey);
   if (modeKey === "life_situations") {
     titleText = `${mode.title} · ${item.title || "LINE 對話"}`;
-  } else if (isCustom && item.title) {
+  } else if (isCustom && item.title && item.title !== mode.title) {
     titleText = `${mode.title} · ${item.title}`;
   } else if (isBottlenecks) {
     titleText = "卡鍵專項重練";
@@ -772,28 +810,6 @@ function startRound(modeKey) {
   if (modeKey === "life_situations") {
     lifeKick();
   }
-}
-
-function startCustomTextDirectly(content, title) {
-  if (!content || !content.trim()) return;
-  saveJSON(LS_CUSTOM_TEXT, {
-    title: title || "自訂文章",
-    content: content.trim()
-  });
-  if (state && state.timerId) {
-    clearInterval(state.timerId);
-    state.timerId = null;
-  }
-  if (state) {
-    state.sessionCompleted = 0;
-    state.roundTotalTyped = 0;
-    state.roundTotalCorrect = 0;
-    state.roundTotalKeys = 0;
-    state.roundElapsed = 0;
-    state.roundStartedAt = null;
-    state.roundCharLogs = [];
-  }
-  startRound("custom_text");
 }
 
 function syncInputState() {
@@ -933,7 +949,7 @@ function renderPractice() {
   const li = state.lineIdx;
   const inp = document.createElement("input");
   inp.type = "text";
-  inp.value = state.inputs[li] || "";
+  inp.value = Array.from(state.inputs[li] || "").slice(Array.from(inputPrefix(li)).length).join("");
   inp.autocomplete = "off"; inp.autocorrect = "off"; inp.autocapitalize = "off"; inp.spellcheck = false;
   inp.setAttribute("aria-label", `第 ${li + 1} 行輸入`);
   inp.dataset.line = li;
@@ -980,10 +996,16 @@ function renderPractice() {
     state.frozenCangjieHint = null;
     state.frozenCangjieInfo = null;
     if (checkEnglishProtection(e.target.value)) return;
-    state.inputs[li] = e.target.value;
+    state.inputs[li] = inputPrefix(li) + e.target.value;
     onCommitted(li);
     paint();
     maybeFinish();
+    const enterCommit = state.enterCommitAt && Date.now() - state.enterCommitAt < 500;
+    state.enterCommitAt = null;
+    if (enterCommit && !state.finished && state.lineIdx === li && state.modeKey !== "life_situations" &&
+        Array.from(state.inputs[li] || "").length < Array.from(state.lines[li] || "").length) {
+      collapseTypedInput(li, inp);
+    }
     focusCurrent();
   });
   inp.addEventListener("input", (e) => {
@@ -1017,7 +1039,8 @@ function renderPractice() {
       paint();
       return;
     }
-    state.inputs[li] = e.target.value;
+    state.forceCollapse = null;
+    state.inputs[li] = inputPrefix(li) + e.target.value;
     onCommitted(li);
     paint();
     maybeFinish();
@@ -1132,7 +1155,12 @@ function renderPractice() {
 
     if (isEnter) {
       e.preventDefault();
-      if (state.composing) return;
+      // 只有 IME 自己吃掉的 Enter（isComposing / keyCode 229）才略過；state.composing 若殘留為 true 不應卡住 Enter
+      if (state.composing && (e.isComposing || e.keyCode === 229)) {
+        // 這個 Enter 是用來確認選字：記下來，compositionend 後一併收起輸入框（只需按一次 Enter）
+        state.enterCommitAt = Date.now();
+        return;
+      }
       const isLife = state.modeKey === "life_situations";
       const targetLen = Array.from(state.lines[li]).length;
       const cur = Array.from(state.inputs[li] || "").length;
@@ -1151,6 +1179,7 @@ function renderPractice() {
         return;
       }
       if (cur < targetLen) {
+        if (collapseTypedInput(li, inp)) return;
         hint("本行還沒打完（" + cur + "/" + targetLen + "）。打滿按 Enter。");
         return;
       }
@@ -1290,9 +1319,8 @@ function updateHud() {
   $("#hudAcc").textContent = acc + "%";
 }
 
-function hint(msg) {
-  const h = $("#hintLine");
-  if (h) h.textContent = msg;
+function hint() {
+  /* 不顯示任何警告提示 */
 }
 function setHintDefault() {
   hint("");
@@ -1580,7 +1608,7 @@ function paintOnKeyboard() {
 
 function getComposedDisplay(li) {
   const el = state.currentInputEl;
-  const val = (el && typeof el.value === "string") ? el.value : (state.inputs[li] || "");
+  const val = (el && typeof el.value === "string") ? inputPrefix(li) + el.value : (state.inputs[li] || "");
   if (!val) return "";
   if (!state.composing) {
     // 防禦性處理：部分 Windows/IME/瀏覽器組合下，input 事件會先於 compositionstart 觸發，
@@ -1611,6 +1639,45 @@ function getComposedDisplay(li) {
   }
 
   return stripped;
+}
+
+// 輸入框「已收起」的前綴：打對的字按 Enter 後從框內清掉避免撐出框，但完整輸入仍保留在 state.inputs
+function inputPrefix(li) {
+  return (state && state.inputPrefix && state.inputPrefix[li]) || "";
+}
+
+// Enter：本行未打完時收起輸入框內容。全對 → 全部收起；有錯字 → 僅在撐出框時收起錯字之前的正確部分
+function collapseTypedInput(li, inp) {
+  const full = Array.from(state.inputs[li] || "");
+  const target = Array.from(state.lines[li] || "");
+  const prefixLen = Array.from(inputPrefix(li)).length;
+  let m = 0;
+  while (m < full.length && full[m] === target[m]) m++;
+  let cut = -1;
+  if (m === full.length) {
+    cut = full.length;
+    state.forceCollapse = null;
+  } else if (state.forceCollapse === li) {
+    // 有錯字時第二次 Enter：強制清空（錯字仍計入成績）
+    cut = full.length;
+    state.forceCollapse = null;
+  } else {
+    state.forceCollapse = li;
+    if (inp.scrollWidth > inp.clientWidth) cut = m;
+    if (cut <= prefixLen) {
+      hint("還有錯字：再按一次 Enter 強制清空輸入框");
+      return true;
+    }
+  }
+  if (cut <= prefixLen) return false;
+  if (!state.inputPrefix) state.inputPrefix = {};
+  state.inputPrefix[li] = full.slice(0, cut).join("");
+  inp.value = full.slice(cut).join("");
+  state.lastInputVal = inp.value;
+  clearKeyError(onKeyboard, state);
+  setHintDefault();
+  paint();
+  return true;
 }
 
 function displayFor(li) {
@@ -1678,12 +1745,22 @@ function paint() {
 
   const currentCharEl = box ? box.querySelector(".char.current") : null;
   if (currentCharEl && box) {
-    const cRect = currentCharEl.getBoundingClientRect();
-    const bRect = box.getBoundingClientRect();
-    if (cRect.bottom > bRect.bottom - 10) {
-      box.scrollTop += (cRect.bottom - bRect.bottom + 25);
-    } else if (cRect.top < bRect.top + 10) {
-      box.scrollTop -= (bRect.top - cRect.top + 25);
+    // 讓正在打的那一行（視覺列）固定在題目框第一行，直到捲到底（瀏覽器會自動限制在最大捲動量）
+    if (box.scrollHeight > box.clientHeight) {
+      const cRect = currentCharEl.getBoundingClientRect();
+      const bRect = box.getBoundingClientRect();
+      // 對齊「行框頂端」而非字形頂端，避免上一列的下半截露在框頂
+      const lh = parseFloat(getComputedStyle(currentCharEl.parentElement).lineHeight) || cRect.height;
+      const halfLeading = Math.max(0, (lh - cRect.height) / 2);
+      const firstChar = box.querySelector(".char");
+      const onFirstRow = firstChar && Math.abs(firstChar.getBoundingClientRect().top - cRect.top) < 2;
+      if (onFirstRow) {
+        // 還在第一列：不捲動，保留原本的上緣留白；從第二列起才開始對齊
+        if (box.scrollTop !== 0) box.scrollTop = 0;
+      } else {
+        const delta = cRect.top - halfLeading - (bRect.top + box.clientTop);
+        if (Math.abs(delta) > 2) box.scrollTop += delta;
+      }
     }
   }
 

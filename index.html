@@ -71,10 +71,6 @@
       <span class="btn-icon" aria-hidden="true">📊</span>
       <span class="btn-expand-text">成績統計</span>
     </button>
-    <button id="resetStatsBtn" class="btn ghost small btn-expandable" type="button" aria-label="刪除紀錄" title="刪除紀錄">
-      <span class="btn-icon" aria-hidden="true">🗑️</span>
-      <span class="btn-expand-text">刪除紀錄</span>
-    </button>
   </div>
 </header>
 
@@ -102,6 +98,8 @@
 <main id="practiceView" class="container hidden">
   <div class="practice-head">
     <button id="backHomeBtn" class="btn ghost" type="button" tabindex="-1">← 回首頁</button>
+    <button id="restartBtn" class="btn ghost" type="button">換一題</button>
+    <button id="changeCustomTextBtn" class="btn ghost hidden" type="button">更換文章</button>
     <div class="practice-title" id="practiceTitle">練習</div>
     <div class="hud">
       <span class="hud-item">時間 <strong id="hudTime">00:00</strong></span>
@@ -114,34 +112,30 @@
 
   <div class="cangjie-bar">
     <div id="cangjieHint" class="cangjie-hint" aria-live="polite" title="目前要打的字之拆字（倉頡／嘸蝦米／速成三方塊橫向反向環滾輪，拖曳/滾輪/箭頭切換；組字時凍結）">拆字：—</div>
+    <div class="practice-opts">
+      <label class="auto-advance-label endless-group" id="endlessLabel" title="開啟無盡模式持續練習不結算，或指定題數後結算">
+        <input type="checkbox" id="endlessCheck" />
+        <span id="endlessText" class="endless-text">無盡模式</span>
+        <span class="endless-settle-sep">否則在第</span>
+        <input type="number" id="settleCountInput" class="settle-count-input" min="1" max="999" aria-label="結算題數" />
+        <span class="endless-settle-suffix">結算</span>
+      </label>
+      <label class="auto-advance-label" for="onKeyboardCheck" title="在輸入框下方顯示鍵位提示">
+        <input type="checkbox" id="onKeyboardCheck" />
+        <span>鍵位提示</span>
+      </label>
+      <label class="auto-advance-label" for="layoutSelect" id="layoutLabel">
+        <select id="layoutSelect" aria-label="鍵盤版面">
+          <option value="bopomofo" selected>注音</option>
+          <option value="cangjie">倉頡</option>
+          <option value="boshiamy">嘸蝦米</option>
+          <option value="sucheng">速成</option>
+        </select>
+      </label>
+    </div>
   </div>
   <div id="targetBox" class="target-box" tabindex="-1" aria-label="目標文字，點一下聚焦輸入框"></div>
   <div id="inputBox" class="input-box"></div>
-  <p id="hintLine" class="hint-line" aria-live="polite"></p>
-
-  <div class="practice-foot">
-    <button id="restartBtn" class="btn" type="button">換一題</button>
-    <button id="changeCustomTextBtn" class="btn hidden" type="button">更換文章</button>
-    <label class="auto-advance-label endless-group" id="endlessLabel" title="開啟無盡模式持續練習不結算，或指定題數後結算">
-      <input type="checkbox" id="endlessCheck" />
-      <span id="endlessText" class="endless-text">無盡模式</span>
-      <span class="endless-settle-sep">否則在第</span>
-      <input type="number" id="settleCountInput" class="settle-count-input" min="1" max="999" aria-label="結算題數" />
-      <span class="endless-settle-suffix">結算</span>
-    </label>
-    <label class="auto-advance-label" for="onKeyboardCheck" title="在輸入框下方顯示鍵位提示">
-      <input type="checkbox" id="onKeyboardCheck" />
-      <span>鍵位提示</span>
-    </label>
-    <label class="auto-advance-label" for="layoutSelect" id="layoutLabel">
-      <select id="layoutSelect" aria-label="鍵盤版面">
-        <option value="bopomofo" selected>注音</option>
-        <option value="cangjie">倉頡</option>
-        <option value="boshiamy">嘸蝦米</option>
-        <option value="sucheng">速成</option>
-      </select>
-    </label>
-  </div>
 
   <section id="onKeyboardWrap" class="on-kb-wrap hidden" aria-label="鍵位提示">
     <div id="onKeyboard" class="on-kb"></div>
@@ -230,18 +224,12 @@
       <h2 id="boshiamyModalTitle">啟用嘸蝦米模式</h2>
       <button id="closeBoshiamyModalBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
     </div>
-    <p class="custom-modal-sub" id="boshiamyModalSub">因版權限制，本站不內建嘸蝦米碼表。請拖曳或選取您的 .cin 檔（例如 liu.cin）進行本地解析。</p>
     <div id="boshiamyDropzone" class="boshiamy-dropzone" tabindex="0" role="button" aria-label="拖曳檔案到此處，或點擊選擇檔案">
       <div class="dropzone-icon" aria-hidden="true">📁</div>
       <div class="dropzone-text">將 .cin 檔案拖曳至此，或點擊選取</div>
-      <div class="dropzone-sub">僅在瀏覽器本機解析與儲存（IndexedDB），不傳送至任何伺服器</div>
       <input type="file" id="boshiamyFileInput" accept=".cin,.txt" class="hidden-file-input" />
-      <button id="selectBoshiamyFileBtn" class="btn primary small" type="button">選擇檔案</button>
     </div>
     <div id="boshiamyStatusMsg" class="boshiamy-status hidden"></div>
-    <div class="modal-actions">
-      <button id="cancelBoshiamyBtn" class="btn" type="button">取消</button>
-    </div>
   </div>
 </div>
 
@@ -285,6 +273,7 @@
         <button id="importStatsBtn" class="btn small" type="button" title="匯入先前備份的成績 JSON 檔">匯入成績 (JSON)</button>
         <input type="file" id="statsFileInput" accept=".json,application/json" class="hidden-file-input" />
       </div>
+      <button id="resetStatsBtn" class="btn small danger" type="button" title="清除所有練習紀錄與個人最佳成績">🗑️ 刪除紀錄</button>
     </div>
   </div>
 </div>
