@@ -2,18 +2,17 @@
 // 模組化重構：各專門功能已拆分至 js/ 目錄（constants, storage, queue, cin-parser, bottlenecks, chart, keyboard, decomp-wheel, chat-mode, carousel）
 
 import {
-  LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_LAYOUT, LS_DECOMP,
-  LS_CUSTOM_TEXT, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
-  CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, PUNCT_MAP, ROUND_TARGET, MODES,
-  LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
+  LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_DECOMP, LS_CUSTOM_TEXT,
+  LS_SETTLE_COUNT, BOPOMOFO_TO_KEY, CODE_TO_KEY, CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY,
+  PUNCT_KEY_MAP, MODES, LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
 } from "./js/constants.js";
 
 import {
-  loadJSON, saveJSON, loadBest, loadHist, openIndexedDB, loadTableFromIDB, saveTableToIDB,
-  fetchOrLoadCached, loadBoshiamyFromIDB, saveBoshiamyToIDB,
-  IDB_KEY_BOSHIAMY, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE
+  loadJSON, saveJSON, loadBest, loadHist, fetchOrLoadCached, loadBoshiamyFromIDB,
+  saveBoshiamyToIDB, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE
 } from "./js/storage.js";
 
+import { nextFromQueue } from "./js/queue.js";
 import { parseCinTable } from "./js/cin-parser.js";
 import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js";
 import {
@@ -26,10 +25,9 @@ import {
 } from "./js/keyboard.js";
 
 import {
-  DECOMP_METHODS, DECOMP_RING_STEP, DECOMP_RING_RADIUS, lookupCangjieForChar,
-  radicalsForCode, suchengCodeForChar, decompositionFor, decompositionCardHTML, methodLabel, methodIndex,
-  getDecompWheel, clearDecompWheel, setDecompWheelTarget, buildDecompWheel,
-  updateDecompWheelCardText, setDecompWheelChar, bindDecompWheelEvents
+  lookupCangjieForChar, suchengCodeForChar, decompositionFor, methodIndex, getDecompWheel,
+  clearDecompWheel, setDecompWheelTarget, buildDecompWheel, updateDecompWheelCardText,
+  setDecompWheelChar, bindDecompWheelEvents
 } from "./js/decomp-wheel.js";
 
 import { parseChatMessages, buildChatState } from "./js/chat-mode.js";
@@ -96,44 +94,6 @@ let decompMethod = "cangjie";
 let state = null;
 let carousel = null;
 let currentBottleneckDrillText = "";
-
-// ---- 抽題隊列（Queue 演算法相容區）----
-const QUEUE = {};
-
-function shuffleArray(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
-
-function buildQueue(modeKey) {
-  const mode = MODES.find((m) => m.key === modeKey);
-  const items = DATA[mode.dataKey].texts;
-  const order = shuffleArray(items.map((it) => it.id));
-  QUEUE[modeKey] = { order, cursor: 0 };
-  return order;
-}
-
-function nextFromQueue(modeKey) {
-  const mode = MODES.find((m) => m.key === modeKey);
-  const items = DATA[mode.dataKey].texts;
-  const byId = new Map(items.map((it) => [it.id, it]));
-  let q = QUEUE[modeKey];
-  if (!q || q.cursor >= q.order.length) buildQueue(modeKey);
-  q = QUEUE[modeKey];
-  let item = byId.get(q.order[q.cursor++]);
-  const last = loadJSON(LS_LAST, {});
-  if (item && items.length > 1 && last[modeKey] === item.id && q.cursor < q.order.length) {
-    item = byId.get(q.order[q.cursor++]);
-  }
-  if (item) {
-    last[modeKey] = item.id;
-    saveJSON(LS_LAST, last);
-  }
-  return item;
-}
 
 // ---- 打字速度與統計計算核心 ----
 function effectiveStats(totalTyped, totalCorrect, rawSec, totalKeys) {
@@ -719,7 +679,7 @@ function startRound(modeKey) {
       text: currentBottleneckDrillText || "卡鍵字練習"
     };
   } else {
-    item = nextFromQueue(modeKey);
+    item = nextFromQueue(modeKey, MODES, DATA, loadJSON, saveJSON, LS_LAST);
   }
 
   let lines;
@@ -2883,12 +2843,6 @@ function bindGlobal() {
       renderPractice();
       paint();
       focusCurrent();
-    }
-  }
-
-  function syncLayoutSelectors(layout) {
-    if (layoutSelect && layoutSelect.value !== layout) {
-      layoutSelect.value = layout;
     }
   }
 
