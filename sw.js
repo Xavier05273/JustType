@@ -17,6 +17,7 @@ const CORE_ASSETS = [
   "js/chat-mode.js",
   "js/carousel.js",
   "js/stats-modal.js",
+  "js/custom-text.js",
   "manifest.webmanifest",
   "data/data.json",
   "data/zhuyin.json",

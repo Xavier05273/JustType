@@ -1,10 +1,10 @@
 // app.js — JustType 繁體中文打字練習核心主程式
-// 模組化重構：各專門功能已拆分至 js/ 目錄（constants, storage, queue, cin-parser, bottlenecks, chart, keyboard, decomp-wheel, chat-mode, carousel, stats-modal）
+// 模組化重構：各專門功能已拆分至 js/ 目錄（constants, storage, queue, cin-parser, bottlenecks, chart, keyboard, decomp-wheel, chat-mode, carousel, stats-modal, custom-text）
 
 import {
-  LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_DECOMP, LS_CUSTOM_TEXT,
-  LS_SETTLE_COUNT, BOPOMOFO_TO_KEY, CODE_TO_KEY, CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY,
-  PUNCT_KEY_MAP, MODES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
+  LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_DECOMP, LS_SETTLE_COUNT,
+  BOPOMOFO_TO_KEY, CODE_TO_KEY, CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, MODES,
+  ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
 } from "./js/constants.js";
 
 import {
@@ -32,6 +32,9 @@ import {
 
 import { parseChatMessages, buildChatState } from "./js/chat-mode.js";
 import { initStatsModal, closeStatsModal } from "./js/stats-modal.js";
+import {
+  initCustomText, openCustomTextModal, closeCustomTextModal, getCustomTextRaw, ensureCustomData
+} from "./js/custom-text.js";
 
 // ---- DOM 選擇器與快取節點 ----
 const $ = (s) => document.querySelector(s);
@@ -63,18 +66,7 @@ const boshiamyStatusMsg = $("#boshiamyStatusMsg");
 const backHomeBtn = $("#backHomeBtn");
 const changeCustomTextBtn = $("#changeCustomTextBtn");
 const customTextOverlay = $("#customTextOverlay");
-const closeCustomTextBtn = $("#closeCustomTextBtn");
-const cancelCustomBtn = $("#cancelCustomBtn");
-const startCustomBtn = $("#startCustomBtn");
-const customTextInput = $("#customTextInput");
-const customCharCount = $("#customCharCount");
-const toggleJsonModeBtn = $("#toggleJsonModeBtn");
-const customErrorMsg = $("#customErrorMsg");
-const customModalSub = $("#customModalSub");
 
-let isCustomJsonMode = false;
-let openCustomTextModal = null;
-let closeCustomTextModal = null;
 let openBoshiamyModal = null;
 let closeBoshiamyModal = null;
 let escConfirmTimer = null;
@@ -253,59 +245,9 @@ function isOnKeyboardEnabled() {
   return onKeyboardCheck ? onKeyboardCheck.checked : false;
 }
 
-// ---- 自訂文本處理 ----
-function getCustomTextRaw() {
-  const raw = localStorage.getItem(LS_CUSTOM_TEXT) || "";
-  // 清除舊版遺留：卡鍵專項重練曾誤寫入自訂文本，現已獨立，發現即移除
-  if (raw.includes("卡鍵專項重練")) {
-    try {
-      const o = JSON.parse(raw);
-      if (o && o.title === "卡鍵專項重練") {
-        localStorage.removeItem(LS_CUSTOM_TEXT);
-        return "";
-      }
-    } catch {}
-  }
-  return raw;
-}
-
-function parseCustomText(raw) {
-  if (!raw || !raw.trim()) return null;
-  let title = "自訂文本";
-  let content = raw.trim();
-  if (raw.trim().startsWith("{")) {
-    try {
-      const obj = JSON.parse(raw);
-      if (obj && typeof obj.content === "string") {
-        content = obj.content.trim();
-        if (obj.title && typeof obj.title === "string") {
-          title = obj.title.trim();
-        }
-      }
-    } catch {}
-  }
-  return { title, content };
-}
-
-function ensureCustomData() {
-  const raw = getCustomTextRaw();
-  const parsed = parseCustomText(raw);
-  if (parsed && parsed.content) {
-    DATA.custom_text = {
-      label: parsed.title,
-      texts: [{ id: "custom-1", title: parsed.title, text: parsed.content }]
-    };
-  } else {
-    DATA.custom_text = {
-      label: "自訂文本",
-      texts: []
-    };
-  }
-}
-
 // ---- 首頁 3D 卡片輪播 ----
 function renderHome() {
-  ensureCustomData();
+  ensureCustomData(DATA);
   const best = loadBest();
   modeGrid.innerHTML = "";
   modeGrid.style.pointerEvents = "none";
@@ -665,7 +607,7 @@ function startRound(modeKey) {
   const isBottlenecks = modeKey === "bottlenecks";
   let item;
   if (isCustom) {
-    ensureCustomData();
+    ensureCustomData(DATA);
     item = DATA.custom_text.texts[0];
   } else if (isBottlenecks) {
     item = {
@@ -2183,6 +2125,7 @@ function bindGlobal() {
   initModalInertObserver();
   bindDecompWheel();
   initStatsModal({ renderHome, focusCurrent, updateInert });
+  initCustomText({ renderHome, startRound, focusCurrent });
   const themeBtn = $("#themeToggleBtn");
   if (themeBtn) {
     themeBtn.addEventListener("click", toggleTheme);
@@ -2191,150 +2134,6 @@ function bindGlobal() {
     saveJSON(LS_FONT, e.target.value);
     applyFontSize(e.target.value);
   });
-
-  openCustomTextModal = function () {
-    if (!customTextOverlay) return;
-    const raw = getCustomTextRaw();
-    if (customTextInput) {
-      customTextInput.value = raw;
-      customTextInput.classList.remove("is-invalid");
-    }
-    hideCustomError();
-    updateCustomMeta();
-    customTextOverlay.classList.remove("hidden");
-    if (customTextInput) {
-      setTimeout(() => customTextInput.focus(), 50);
-    }
-  };
-
-  closeCustomTextModal = function () {
-    if (!customTextOverlay) return;
-    customTextOverlay.classList.add("hidden");
-    hideCustomError();
-    if (practiceView && !practiceView.classList.contains("hidden")) {
-      focusCurrent();
-    }
-  };
-
-  function hideCustomError() {
-    if (!customErrorMsg) return;
-    customErrorMsg.textContent = "";
-    customErrorMsg.classList.add("hidden");
-    if (customTextInput) customTextInput.classList.remove("is-invalid");
-  }
-
-  function showCustomError(msg) {
-    if (!customErrorMsg) return;
-    customErrorMsg.textContent = msg;
-    customErrorMsg.classList.remove("hidden");
-    if (customTextInput) {
-      customTextInput.classList.add("is-invalid");
-      customTextInput.focus();
-    }
-  }
-
-  function updateCustomMeta() {
-    if (!customTextInput || !customCharCount) return;
-    const val = customTextInput.value || "";
-    if (isCustomJsonMode) {
-      customCharCount.textContent = `JSON 模式（${val.length} 字元）`;
-    } else {
-      const count = Array.from(val.trim()).length;
-      customCharCount.textContent = `${count} 字`;
-    }
-  }
-
-  function validateCustomInput(rawText) {
-    if (!rawText || !rawText.trim()) {
-      return { valid: false, error: "內容不能為空，請貼上文字" };
-    }
-    const trimmed = rawText.trim();
-    let content = trimmed;
-
-    if (isCustomJsonMode || trimmed.startsWith("{")) {
-      try {
-        const data = JSON.parse(trimmed);
-        if (!data || typeof data !== "object") {
-          return { valid: false, error: "JSON 格式錯誤：必須是包含 content 屬性的物件" };
-        }
-        if (!data.content || typeof data.content !== "string" || !data.content.trim()) {
-          return { valid: false, error: "缺少必要內容：content 欄位必須有文字" };
-        }
-        content = data.content.trim();
-      } catch {
-        return { valid: false, error: "JSON 格式錯誤（括號、引號未閉合或語法錯誤）" };
-      }
-    }
-
-    const charCount = Array.from(content.replace(/\s/g, "")).length;
-    if (charCount < 5) {
-      return { valid: false, error: "內容太短，請至少輸入 5 個字" };
-    }
-    if (Array.from(content).length > 5000) {
-      return { valid: false, error: "文本過長，請限制在 5,000 字以內" };
-    }
-
-    return { valid: true, content };
-  }
-
-  function handleStartCustom() {
-    if (!customTextInput) return;
-    const raw = customTextInput.value;
-    const res = validateCustomInput(raw);
-    if (!res.valid) {
-      showCustomError(res.error);
-      return;
-    }
-    localStorage.setItem(LS_CUSTOM_TEXT, raw.trim());
-    ensureCustomData();
-    renderHome();
-    closeCustomTextModal();
-    startRound("custom_text");
-  }
-
-  if (closeCustomTextBtn) closeCustomTextBtn.addEventListener("click", closeCustomTextModal);
-  if (cancelCustomBtn) cancelCustomBtn.addEventListener("click", closeCustomTextModal);
-  if (startCustomBtn) startCustomBtn.addEventListener("click", handleStartCustom);
-  if (customTextInput) {
-    customTextInput.addEventListener("input", () => {
-      hideCustomError();
-      updateCustomMeta();
-    });
-  }
-  if (toggleJsonModeBtn) {
-    toggleJsonModeBtn.addEventListener("click", () => {
-      isCustomJsonMode = !isCustomJsonMode;
-      hideCustomError();
-      if (isCustomJsonMode) {
-        toggleJsonModeBtn.textContent = "切換回純文字模式";
-        if (customModalSub) customModalSub.textContent = "請輸入 JSON 格式，需包含 content 欄位：";
-        if (customTextInput && !customTextInput.value.trim().startsWith("{")) {
-          const currentVal = customTextInput.value.trim();
-          customTextInput.value = JSON.stringify({ title: "自訂文章", content: currentVal || "請在此輸入內文..." }, null, 2);
-        }
-      } else {
-        toggleJsonModeBtn.textContent = "進階：切換 JSON 格式";
-        if (customModalSub) customModalSub.textContent = "直接貼上你想練習的文章、法條或文稿（5 ~ 5,000 字）：";
-        if (customTextInput && customTextInput.value.trim().startsWith("{")) {
-          try {
-            const obj = JSON.parse(customTextInput.value.trim());
-            if (obj && obj.content) customTextInput.value = obj.content;
-          } catch {}
-        }
-      }
-      updateCustomMeta();
-    });
-  }
-  if (customTextOverlay) {
-    customTextOverlay.addEventListener("click", (e) => {
-      if (e.target === customTextOverlay) closeCustomTextModal();
-    });
-  }
-  if (changeCustomTextBtn) {
-    changeCustomTextBtn.addEventListener("click", () => {
-      openCustomTextModal();
-    });
-  }
 
   function showBoshiamyStatus(msg, type = "info") {
     if (!boshiamyStatusMsg) return;
@@ -2643,7 +2442,7 @@ async function init() {
 
   const res = await fetch("data/data.json");
   DATA = await res.json();
-  ensureCustomData();
+  ensureCustomData(DATA);
 
   const savedDecomp = loadJSON(LS_DECOMP, null);
   const savedOnkb = (loadJSON(LS_ONKB, {}) || {}).layout;
