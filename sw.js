@@ -18,6 +18,7 @@ const CORE_ASSETS = [
   "js/carousel.js",
   "js/stats-modal.js",
   "js/custom-text.js",
+  "js/boshiamy-modal.js",
   "manifest.webmanifest",
   "data/data.json",
   "data/zhuyin.json",

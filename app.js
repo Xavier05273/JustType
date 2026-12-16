@@ -1,5 +1,5 @@
 // app.js — JustType 繁體中文打字練習核心主程式
-// 模組化重構：各專門功能已拆分至 js/ 目錄（constants, storage, queue, cin-parser, bottlenecks, chart, keyboard, decomp-wheel, chat-mode, carousel, stats-modal, custom-text）
+// 模組化重構：各專門功能已拆分至 js/ 目錄（constants, storage, queue, cin-parser, bottlenecks, chart, keyboard, decomp-wheel, chat-mode, carousel, stats-modal, custom-text, boshiamy-modal）
 
 import {
   LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_DECOMP, LS_SETTLE_COUNT,
@@ -8,12 +8,11 @@ import {
 } from "./js/constants.js";
 
 import {
-  loadJSON, saveJSON, loadBest, loadHist, fetchOrLoadCached, loadBoshiamyFromIDB,
-  saveBoshiamyToIDB, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE
+  loadJSON, saveJSON, loadBest, loadHist, fetchOrLoadCached, loadBoshiamyFromIDB, IDB_KEY_ZHUYIN,
+  IDB_KEY_CANGJIE
 } from "./js/storage.js";
 
 import { nextFromQueue } from "./js/queue.js";
-import { parseCinTable } from "./js/cin-parser.js";
 import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js";
 import {
   renderResultChart, setupChartInteractions, setLastResultTelemetry, getLastResultTelemetry
@@ -35,6 +34,7 @@ import { initStatsModal, closeStatsModal } from "./js/stats-modal.js";
 import {
   initCustomText, openCustomTextModal, closeCustomTextModal, getCustomTextRaw, ensureCustomData
 } from "./js/custom-text.js";
+import { initBoshiamyModal, openBoshiamyModal, closeBoshiamyModal } from "./js/boshiamy-modal.js";
 
 // ---- DOM 選擇器與快取節點 ----
 const $ = (s) => document.querySelector(s);
@@ -57,18 +57,10 @@ const layoutSelect = $("#layoutSelect");
 const cangjieHint = $("#cangjieHint");
 const statsOverlay = $("#statsOverlay");
 const boshiamyImportOverlay = $("#boshiamyImportOverlay");
-const closeBoshiamyModalBtn = $("#closeBoshiamyModalBtn");
-const cancelBoshiamyBtn = $("#cancelBoshiamyBtn");
-const boshiamyDropzone = $("#boshiamyDropzone");
-const boshiamyFileInput = $("#boshiamyFileInput");
-const selectBoshiamyFileBtn = $("#selectBoshiamyFileBtn");
-const boshiamyStatusMsg = $("#boshiamyStatusMsg");
 const backHomeBtn = $("#backHomeBtn");
 const changeCustomTextBtn = $("#changeCustomTextBtn");
 const customTextOverlay = $("#customTextOverlay");
 
-let openBoshiamyModal = null;
-let closeBoshiamyModal = null;
 let escConfirmTimer = null;
 let escConfirmActive = false;
 let resultTimeoutId = null;
@@ -1144,7 +1136,7 @@ function renderOnKeyboard() {
         btn.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (typeof openBoshiamyModal === "function") openBoshiamyModal();
+          openBoshiamyModal();
         });
       }
       onKeyboard.appendChild(overlay);
@@ -1348,9 +1340,7 @@ function syncLayoutSelectors(layout) {
 
 function bindDecompWheel() {
   bindDecompWheelEvents(cangjieHint, {
-    openBoshiamyModal: () => {
-      if (typeof openBoshiamyModal === "function") openBoshiamyModal();
-    },
+    openBoshiamyModal,
     focusCurrent: () => focusCurrent()
   });
 }
@@ -2126,6 +2116,16 @@ function bindGlobal() {
   bindDecompWheel();
   initStatsModal({ renderHome, focusCurrent, updateInert });
   initCustomText({ renderHome, startRound, focusCurrent });
+  initBoshiamyModal({
+    setTable: (table) => { BOSHIAMY = table; },
+    refreshPractice: () => {
+      if (state && !state.finished) {
+        renderPractice();
+        paint();
+      }
+    },
+    focusCurrent
+  });
   const themeBtn = $("#themeToggleBtn");
   if (themeBtn) {
     themeBtn.addEventListener("click", toggleTheme);
@@ -2134,97 +2134,6 @@ function bindGlobal() {
     saveJSON(LS_FONT, e.target.value);
     applyFontSize(e.target.value);
   });
-
-  function showBoshiamyStatus(msg, type = "info") {
-    if (!boshiamyStatusMsg) return;
-    boshiamyStatusMsg.textContent = msg;
-    boshiamyStatusMsg.className = `boshiamy-status is-${type}`;
-    boshiamyStatusMsg.classList.remove("hidden");
-  }
-
-  function hideBoshiamyStatus() {
-    if (!boshiamyStatusMsg) return;
-    boshiamyStatusMsg.classList.add("hidden");
-    boshiamyStatusMsg.textContent = "";
-  }
-
-  openBoshiamyModal = function () {
-    if (!boshiamyImportOverlay) return;
-    hideBoshiamyStatus();
-    boshiamyImportOverlay.classList.remove("hidden");
-  };
-
-  closeBoshiamyModal = function () {
-    if (!boshiamyImportOverlay) return;
-    boshiamyImportOverlay.classList.add("hidden");
-    hideBoshiamyStatus();
-    if (practiceView && !practiceView.classList.contains("hidden")) {
-      focusCurrent();
-    }
-  };
-
-  async function handleBoshiamyFile(file) {
-    if (!file) return;
-    showBoshiamyStatus("正在讀取並解析碼表檔案…", "info");
-    try {
-      const text = await file.text();
-      const table = parseCinTable(text);
-      if (!table || Object.keys(table).length === 0) {
-        showBoshiamyStatus("解析失敗：找不到有效的碼表字元對照（需包含 %chardef 區塊或 key/char 對照）", "error");
-        return;
-      }
-      const count = Object.keys(table).length;
-      showBoshiamyStatus(`成功解析 ${count} 個字元！正在儲存至本機資料庫…`, "info");
-      await saveBoshiamyToIDB(table);
-      BOSHIAMY = table;
-      showBoshiamyStatus(`已啟用嘸蝦米模式（共 ${count} 字）！`, "success");
-      setTimeout(() => {
-        closeBoshiamyModal();
-        if (state && !state.finished) {
-          renderPractice();
-          paint();
-        }
-      }, 700);
-    } catch (err) {
-      showBoshiamyStatus("讀取檔案出錯：" + (err.message || String(err)), "error");
-    }
-  }
-
-  if (closeBoshiamyModalBtn) closeBoshiamyModalBtn.addEventListener("click", closeBoshiamyModal);
-  if (cancelBoshiamyBtn) cancelBoshiamyBtn.addEventListener("click", closeBoshiamyModal);
-  if (boshiamyImportOverlay) {
-    boshiamyImportOverlay.addEventListener("click", (e) => {
-      if (e.target === boshiamyImportOverlay) closeBoshiamyModal();
-    });
-  }
-  if (selectBoshiamyFileBtn && boshiamyFileInput) {
-    selectBoshiamyFileBtn.addEventListener("click", () => boshiamyFileInput.click());
-  }
-  if (boshiamyDropzone && boshiamyFileInput) {
-    boshiamyDropzone.addEventListener("click", (e) => {
-      if (e.target !== selectBoshiamyFileBtn) boshiamyFileInput.click();
-    });
-    boshiamyDropzone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      boshiamyDropzone.classList.add("dragover");
-    });
-    boshiamyDropzone.addEventListener("dragleave", () => {
-      boshiamyDropzone.classList.remove("dragover");
-    });
-    boshiamyDropzone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      boshiamyDropzone.classList.remove("dragover");
-      const files = e.dataTransfer.files;
-      if (files && files.length > 0) {
-        handleBoshiamyFile(files[0]);
-      }
-    });
-    boshiamyFileInput.addEventListener("change", (e) => {
-      if (e.target.files && e.target.files.length > 0) {
-        handleBoshiamyFile(e.target.files[0]);
-      }
-    });
-  }
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
