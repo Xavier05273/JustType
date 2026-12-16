@@ -13,7 +13,7 @@ const importStatsBtn = $("#importStatsBtn");
 const statsFileInput = $("#statsFileInput");
 const statsMsg = $("#statsMsg");
 
-// app.js 於 initStatsModal 注入：{ renderHome, focusCurrent, updateInert }
+// app.js 於 initStatsModal 注入：{ renderHome, resumeTyping, updateInert }
 let app = null;
 
 function setStatsMsg(text, type) {
@@ -40,7 +40,7 @@ export function closeStatsModal() {
   statsOverlay.classList.add("hidden");
   setStatsMsg("");
   if (practiceView && !practiceView.classList.contains("hidden")) {
-    app.focusCurrent();
+    app.resumeTyping();
   }
   app.updateInert();
 }

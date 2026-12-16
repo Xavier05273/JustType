@@ -13,7 +13,7 @@ const boshiamyFileInput = $("#boshiamyFileInput");
 const selectBoshiamyFileBtn = $("#selectBoshiamyFileBtn");
 const boshiamyStatusMsg = $("#boshiamyStatusMsg");
 
-// app.js 於 initBoshiamyModal 注入：{ setTable, refreshPractice, focusCurrent }
+// app.js 於 initBoshiamyModal 注入：{ setTable, refreshPractice, resumeTyping }
 let app = null;
 
 function showBoshiamyStatus(msg, type = "info") {
@@ -40,7 +40,7 @@ export function closeBoshiamyModal() {
   boshiamyImportOverlay.classList.add("hidden");
   hideBoshiamyStatus();
   if (practiceView && !practiceView.classList.contains("hidden")) {
-    app.focusCurrent();
+    app.resumeTyping();
   }
 }
 

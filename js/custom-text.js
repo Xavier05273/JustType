@@ -15,7 +15,7 @@ const toggleJsonModeBtn = $("#toggleJsonModeBtn");
 const customErrorMsg = $("#customErrorMsg");
 const customModalSub = $("#customModalSub");
 
-// app.js 於 initCustomText 注入：{ renderHome, startRound, focusCurrent }
+// app.js 於 initCustomText 注入：{ renderHome, startRound, resumeTyping }
 let app = null;
 let isCustomJsonMode = false;
 
@@ -91,7 +91,7 @@ export function closeCustomTextModal() {
   customTextOverlay.classList.add("hidden");
   hideCustomError();
   if (practiceView && !practiceView.classList.contains("hidden")) {
-    app.focusCurrent();
+    app.resumeTyping();
   }
 }
 

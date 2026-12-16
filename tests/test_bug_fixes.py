@@ -520,5 +520,60 @@ class TestBugFixes(unittest.TestCase):
         finally:
             server.terminate()
 
+    def test_closing_modal_returns_focus_to_input(self):
+        """練習中關閉彈窗後，焦點應回到輸入框，可直接繼續打字"""
+        port = "8099"
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        server = subprocess.Popen(["python3", "serve.py", port], cwd=base_dir)
+        time.sleep(1)
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                page = browser.new_page()
+                page.goto(f"http://127.0.0.1:{port}/")
+                page.wait_for_selector(".mode-card")
+                page.evaluate("() => window.startRound('words')")
+
+                def input_focused():
+                    return page.evaluate("() => document.activeElement === document.querySelector('#inputBox input')")
+
+                # 成績、自訂文本：分別以關閉鈕與 Esc 關閉
+                for open_btn, overlay, close_btn in [
+                    ("#statsBtn", "#statsOverlay", "#closeStatsBtn"),
+                    ("#changeCustomTextBtn", "#customTextOverlay", "#closeCustomTextBtn"),
+                ]:
+                    for how in ("button", "esc"):
+                        page.evaluate("(s) => document.querySelector(s).click()", open_btn)
+                        page.wait_for_selector(overlay, state="visible")
+                        time.sleep(0.1)
+                        if how == "button":
+                            page.click(close_btn)
+                        else:
+                            page.keyboard.press("Escape")
+                        page.wait_for_selector(overlay, state="hidden")
+                        time.sleep(0.1)
+                        self.assertTrue(input_focused(), f"{overlay} 以 {how} 關閉後焦點應回到輸入框")
+
+                # 嘸蝦米：匯入成功後彈窗自動關閉，輸入框恢復可用並取得焦點
+                page.evaluate("""() => {
+                    const sel = document.getElementById("layoutSelect");
+                    sel.value = "boshiamy";
+                    sel.dispatchEvent(new Event("change"));
+                }""")
+                page.click(".decomp-wheel-card.is-center .decomp-import-btn")
+                page.set_input_files("#boshiamyFileInput", {
+                    "name": "t.cin",
+                    "mimeType": "text/plain",
+                    "buffer": "%chardef begin\na 對\nb 的\n%chardef end\n".encode("utf-8")
+                })
+                page.wait_for_selector("#boshiamyImportOverlay", state="hidden")
+                time.sleep(0.1)
+                self.assertTrue(input_focused(), "嘸蝦米匯入完成後焦點應回到輸入框")
+
+                browser.close()
+        finally:
+            server.terminate()
+
 if __name__ == "__main__":
     unittest.main()

@@ -1170,6 +1170,12 @@ function focusCurrent() {
   }
 }
 
+// 彈窗關閉後回到輸入框：inert 尚未解除時 focus() 無效，需先同步解除
+function resumeTyping() {
+  updateInert();
+  focusCurrent();
+}
+
 function ensureTimerStarted() {
   if (!state || state.startedAt || state.finished) return;
   startTimer();
@@ -2114,17 +2120,18 @@ function initModalInertObserver() {
 function bindGlobal() {
   initModalInertObserver();
   bindDecompWheel();
-  initStatsModal({ renderHome, focusCurrent, updateInert });
-  initCustomText({ renderHome, startRound, focusCurrent });
+  initStatsModal({ renderHome, resumeTyping, updateInert });
+  initCustomText({ renderHome, startRound, resumeTyping });
   initBoshiamyModal({
     setTable: (table) => { BOSHIAMY = table; },
     refreshPractice: () => {
       if (state && !state.finished) {
         renderPractice();
         paint();
+        focusCurrent();
       }
     },
-    focusCurrent
+    resumeTyping
   });
   const themeBtn = $("#themeToggleBtn");
   if (themeBtn) {
