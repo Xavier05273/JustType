@@ -154,6 +154,80 @@ class MobileAndCoreFixes(unittest.TestCase):
         self.assertEqual(page.evaluate("() => getState().lineIdx"), 1)
         self.assertTrue(page.evaluate(same))
 
+    def compose(self, page, steps, text):
+        """用瀏覽器的輸入法介面模擬組字：steps 是組字中的內容，text 是選定的字。"""
+        cdp = page.context.new_cdp_session(page)
+        for step in steps:
+            cdp.send("Input.imeSetComposition", {"text": step, "selectionStart": len(step), "selectionEnd": len(step)})
+            page.wait_for_timeout(80)
+            self.assertIn(step, page.input_value("#inputBox input"), "組字中不可清掉")
+        cdp.send("Input.insertText", {"text": text})
+        page.wait_for_timeout(120)
+
+    def test_phone_clears_correct_text_without_enter(self):
+        value = "#inputBox input"
+        page = self.open(**PHONE)
+        self.start_custom(page, "今天天氣很好，用app打字")
+        self.compose(page, ["ㄐ", "ㄐㄧㄣ", "今ㄊ", "今天"], "今天")
+        self.assertEqual(page.input_value(value), "")
+        self.assertEqual(page.evaluate("() => getState().inputs[0]"), "今天")
+        self.compose(page, ["ㄊㄧㄢ"], "田")
+        self.assertEqual(page.input_value(value), "田", "打錯的字要留著讓人修改")
+        page.keyboard.press("Backspace")
+        self.compose(page, ["ㄊㄧㄢ"], "天")
+        self.assertEqual(page.input_value(value), "")
+        page.keyboard.insert_text("氣很好，用")
+        page.wait_for_timeout(120)
+        self.assertEqual(page.input_value(value), "")
+        page.keyboard.type("ap", delay=70)
+        page.wait_for_timeout(120)
+        self.assertEqual(page.input_value(value), "ap", "英文單字打完前不清掉")
+        page.keyboard.type("p")
+        page.wait_for_timeout(120)
+        self.assertEqual(page.input_value(value), "")
+        self.compose(page, ["ㄉㄚ"], "打字")
+        result = page.evaluate("() => { const s = getState(); return [s.finished, s.totalTyped, s.totalCorrect]; }")
+        self.assertEqual(result, [True, 13, 13])
+
+    def test_phone_never_needs_enter_in_any_mode(self):
+        page = self.open(**PHONE)
+        modes = page.evaluate("() => [...document.querySelectorAll('.mode-card')].map((c) => c.dataset.modeKey)")
+        self.assertIn("words", modes)
+        for mode in modes:
+            if mode in ("life_situations", "custom_text"):
+                continue
+            with self.subTest(mode=mode):
+                page.evaluate("m => startRound(m)", mode)
+                for _ in range(2):
+                    if page.evaluate("() => getState().finished"):
+                        break
+                    ch = page.locator(".char.current").first.text_content()
+                    self.compose(page, [], ch)
+                    if not ch.isascii() and not page.evaluate("() => getState().finished"):
+                        self.assertEqual(page.input_value("#inputBox input"), "")
+
+    def test_phone_sends_correct_chat_message_without_enter(self):
+        page = self.open(**PHONE)
+        page.evaluate("() => startRound('life_situations')")
+        page.wait_for_function("() => document.querySelector('.chat-draft')")
+        text = page.locator(".chat-draft .chat-bubble").text_content()
+        self.compose(page, ["ㄅ"], text[:-1])
+        self.assertEqual(page.evaluate("() => getState().lineIdx"), 0)
+        self.compose(page, ["ㄅ"], "錯" if text[-1] != "錯" else "對")
+        self.assertEqual(page.evaluate("() => getState().lineIdx"), 0, "有錯字不可自動送出")
+        page.keyboard.press("Backspace")
+        self.compose(page, ["ㄅ"], text[-1])
+        self.assertEqual(page.evaluate("() => getState().lineIdx"), 1)
+        self.assertEqual(page.input_value("#inputBox input"), "")
+
+    def test_desktop_still_waits_for_enter(self):
+        page = self.open()
+        self.start_custom(page, "今天天氣很好")
+        self.compose(page, ["ㄐㄧㄣ"], "今天")
+        self.assertEqual(page.input_value("#inputBox input"), "今天")
+        page.keyboard.press("Enter")
+        self.assertEqual(page.input_value("#inputBox input"), "")
+
     def test_long_chat_reply_stays_visible(self):
         page = self.open(**PHONE)
         page.evaluate("() => startRound('life_situations')")
