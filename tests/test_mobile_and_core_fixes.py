@@ -10,7 +10,7 @@ import unittest
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORT = 8098
+PORT = 8117
 URL = f"http://127.0.0.1:{PORT}/"
 PHONE = {"viewport": {"width": 390, "height": 664}, "is_mobile": True, "has_touch": True}
 
