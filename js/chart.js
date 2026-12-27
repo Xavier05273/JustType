@@ -1,6 +1,6 @@
 // js/chart.js — 測驗結算圖表（Canvas 雙曲線即時 WPM 貝茲曲線平滑繪製與 Tooltip）
 
-import { escapeHtml } from "./constants.js?v=efb8a3a019";
+import { escapeHtml } from "./constants.js?v=8008d70d3a";
 
 let chartPoints = [];
 let lastResultTelemetry = null;
