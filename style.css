@@ -136,6 +136,7 @@ select{
 #homeView .hero,#homeView .footer{max-width:900px;margin-left:auto;margin-right:auto;padding-left:18px;padding-right:18px}
 .hero h1{font-size:30px;margin:8px 0 10px}
 .hero-sub{font-size:16px;color:var(--muted);margin:0 0 22px}
+.hero-sub-more{display:none}
 kbd{
   background:var(--kbd-bg);color:var(--ink);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;
   padding:1px 6px;font-family:monospace;font-size:13px;
@@ -1397,6 +1398,8 @@ html[data-theme="light"] .tooltip-decomp {
   .carousel-viewport { height: 260px; }
   .mode-card { width: min(320px, 72vw); height: 220px; }
   .hero h1 { font-size: 24px; }
+  .hero-sub-rest { display: none; }
+  .hero-sub-more { display: inline; }
   .hud { gap: 10px; }
   .stats-overview { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .stats-best-grid { grid-template-columns: 1fr; gap: 6px; }
