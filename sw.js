@@ -1,5 +1,5 @@
 // JustType Service Worker - Offline support and caching
-const CACHE_NAME = "justtype-cache-v11";
+const CACHE_NAME = "justtype-cache-v12";
 
 const CORE_ASSETS = [
   "./",
@@ -14,6 +14,7 @@ const CORE_ASSETS = [
   "js/chart.js",
   "js/keyboard.js",
   "js/decomp-wheel.js",
+  "js/zhuyin.js",
   "js/chat-mode.js",
   "js/carousel.js",
   "manifest.webmanifest",
