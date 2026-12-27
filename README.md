@@ -50,6 +50,7 @@ python3 serve.py 8092
 - `data/` — 題庫與字庫：`data.json`（題庫）、`zhuyin.json`（注音，源自 CNS11643 全字庫）、`cangjie.json`（倉頡，源自 Cangjie3-Plus，速成由倉頡推導）
 - `build_cangjie.py` — 重建倉頡拆字字庫（Cangjie3-Plus）
 - `build_zhuyin.py` — 重建注音字庫（全字庫 CNS11643）
+- `stamp_version.py` — 替樣式與程式檔網址加上版本號（合併到 `main` 後自動執行）
 - `serve.py`、`serve.sh` — 靜態伺服器
 - `validate_queue.js` — 抽題回歸門（`node validate_queue.js`）
 

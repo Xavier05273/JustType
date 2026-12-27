@@ -6,34 +6,34 @@ import {
   LS_CUSTOM_TEXT, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
   CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, PUNCT_MAP, ROUND_TARGET, MODES,
   LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
-} from "./js/constants.js";
+} from "./js/constants.js?v=efb8a3a019";
 
 import {
   loadJSON, saveJSON, loadBest, loadHist, openIndexedDB, loadTableFromIDB, saveTableToIDB,
   fetchOrLoadCached, removeTablesFromIDB, loadBoshiamyFromIDB, saveBoshiamyToIDB,
   IDB_KEY_BOSHIAMY, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_OLD_KEYS
-} from "./js/storage.js";
+} from "./js/storage.js?v=efb8a3a019";
 
-import { parseCinTable } from "./js/cin-parser.js";
-import { zhuyinAt } from "./js/zhuyin.js";
-import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js";
+import { parseCinTable } from "./js/cin-parser.js?v=efb8a3a019";
+import { zhuyinAt } from "./js/zhuyin.js?v=efb8a3a019";
+import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js?v=efb8a3a019";
 import {
   renderResultChart, setupChartInteractions, setLastResultTelemetry, getLastResultTelemetry
-} from "./js/chart.js";
+} from "./js/chart.js?v=efb8a3a019";
 
 import {
   buildOnKeyboard, flashKeyElement, clearKeyError, findOnKbKey, setExpectedKey,
   getCurrentExpectedKey, clearCurrentExpectedKey
-} from "./js/keyboard.js";
+} from "./js/keyboard.js?v=efb8a3a019";
 
 import {
   DECOMP_METHODS, DECOMP_RING_STEP, DECOMP_RING_RADIUS, lookupCangjieForChar,
   radicalsForCode, suchengCodeForChar, decompositionFor, decompositionCardHTML, methodLabel, methodIndex,
   getDecompWheel, clearDecompWheel, setDecompWheelTarget, buildDecompWheel,
   updateDecompWheelCardText, setDecompWheelChar, bindDecompWheelEvents
-} from "./js/decomp-wheel.js";
+} from "./js/decomp-wheel.js?v=efb8a3a019";
 
-import { parseChatMessages, buildChatState } from "./js/chat-mode.js";
+import { parseChatMessages, buildChatState } from "./js/chat-mode.js?v=efb8a3a019";
 
 // ---- DOM 選擇器與快取節點 ----
 const $ = (s) => document.querySelector(s);
@@ -3046,7 +3046,7 @@ async function init() {
     });
   }
 
-  const res = await fetch("data/data.json");
+  const res = await fetch("data/data.json", { cache: "no-cache" });
   DATA = await res.json();
   ensureCustomData();
 
