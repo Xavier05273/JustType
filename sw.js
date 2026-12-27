@@ -1,5 +1,5 @@
 // JustType Service Worker - Offline support and caching
-const CACHE_NAME = "justtype-cache-v12";
+const CACHE_NAME = "justtype-cache-v13";
 
 const CORE_ASSETS = [
   "./",

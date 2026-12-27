@@ -98,8 +98,8 @@ let state = null;
 let carousel = null;
 let currentBottleneckDrillText = "";
 
-// 觸控手機（直向或橫向）
-const PHONE_QUERY = window.matchMedia("(pointer: coarse) and (max-width: 680px), (pointer: coarse) and (max-height: 500px)");
+// 觸控手機（直向或橫向）。用 any-pointer：部分附觸控筆的手機主要指標會回報 fine
+const PHONE_QUERY = window.matchMedia("(any-pointer: coarse) and (max-width: 680px), (any-pointer: coarse) and (max-height: 500px)");
 
 // ---- 抽題隊列（Queue 演算法相容區）----
 const QUEUE = {};
@@ -439,10 +439,13 @@ function syncHomeTheme() {
   if (mode) document.body.dataset.mode = mode.key;
 }
 
+// 窄螢幕兩側只露出一小截，用桌面版的大角度旋轉會把卡片壓扁，改成幾乎平放
+const NARROW_CAROUSEL = window.matchMedia("(max-width: 680px)");
+
 function carouselSpacing() {
   const card = carousel && carousel.cards[0];
   const w = card ? card.offsetWidth : 320;
-  return Math.max(180, w * 0.88);
+  return NARROW_CAROUSEL.matches ? w * 1.01 : Math.max(180, w * 0.88);
 }
 
 function queueCarouselFrame() {
@@ -469,12 +472,15 @@ function carouselFrame() {
 function paintCarousel() {
   const { cards, pos } = carousel;
   const spacing = carouselSpacing();
+  const { tilt, depth, shrink } = NARROW_CAROUSEL.matches
+    ? { tilt: 8, depth: 40, shrink: 0.06 }
+    : { tilt: 42, depth: 180, shrink: 0.19 };
   cards.forEach((card, i) => {
     const off = i - pos;
     const ao = Math.abs(off);
-    const rot = Math.max(-60, Math.min(60, -off * 42));
-    const z = -Math.min(ao * 180, 400);
-    const scale = Math.max(0.6, 1 - 0.19 * ao);
+    const rot = Math.max(-60, Math.min(60, -off * tilt));
+    const z = -Math.min(ao * depth, 400);
+    const scale = Math.max(0.6, 1 - shrink * ao);
     const opacity = Math.max(0.12, 1 - 0.34 * ao);
     card.style.transform =
       `translate(-50%,-50%) translateX(${(off * spacing).toFixed(1)}px) ` +

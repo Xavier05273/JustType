@@ -75,6 +75,40 @@ class MobileAndCoreFixes(unittest.TestCase):
                     self.assertTrue(page.evaluate(VISIBLE_JS), f"第 {n + 1} 字看不到")
                     page.keyboard.insert_text(page.locator(".char.current").text_content())
 
+    def test_target_collapsed_on_phone_without_keyboard_or_key_hint(self):
+        for hint in (False, True):
+            with self.subTest(hint=hint):
+                page = self.open(**PHONE)
+                page.evaluate("""(on) => {
+                  const c = document.querySelector('#onKeyboardCheck');
+                  if (c.checked !== on) c.click();
+                  startRound('long_articles');
+                }""", hint)
+                box = "() => { const b = document.querySelector('#targetBox'); return [b.clientHeight, b.scrollHeight, b.scrollTop]; }"
+                height, content, _ = page.evaluate(box)
+                self.assertLess(height, 200)
+                self.assertGreater(content, height * 1.5)
+                for _ in range(100):
+                    self.assertTrue(page.evaluate(VISIBLE_JS))
+                    page.keyboard.insert_text(page.locator(".char.current").text_content())
+                self.assertGreater(page.evaluate(box)[2], 0, "題目應自動捲動")
+
+    def test_side_cards_not_squashed_on_phone(self):
+        page = self.open(**PHONE)
+        page.evaluate("() => document.querySelectorAll('.carousel-dot')[3].click()")
+        page.wait_for_timeout(1000)
+        rects = page.evaluate("""() => [2, 3, 4].map((i) => {
+          const r = document.querySelectorAll('.mode-card')[i].getBoundingClientRect();
+          return { left: r.left, right: r.right, width: r.width, height: r.height };
+        })""")
+        left, center, right = rects
+        for side in (left, right):
+            self.assertGreater(side["width"] / side["height"], 0.9 * center["width"] / center["height"])
+        self.assertLess(left["right"], center["left"])
+        self.assertGreater(right["left"], center["right"])
+        self.assertGreater(left["right"], 20)
+        self.assertLess(right["left"], 370)
+
     def test_result_buttons_reachable_and_next_round_focused(self):
         for width, height in ((390, 664), (360, 560), (750, 342)):
             with self.subTest(width=width):
