@@ -1,22 +1,23 @@
 // JustType Service Worker - Offline support and caching
-const CACHE_NAME = "justtype-cache-v13";
+// 快取名稱與下方的 ?v= 由 stamp_version.py 自動更新，請勿手改
+const CACHE_NAME = "justtype-cache-efb8a3a019";
 
 const CORE_ASSETS = [
   "./",
   "index.html",
-  "style.css",
-  "app.js",
-  "js/constants.js",
-  "js/queue.js",
-  "js/cin-parser.js",
-  "js/storage.js",
-  "js/bottlenecks.js",
-  "js/chart.js",
-  "js/keyboard.js",
-  "js/decomp-wheel.js",
-  "js/zhuyin.js",
-  "js/chat-mode.js",
-  "js/carousel.js",
+  "style.css?v=efb8a3a019",
+  "app.js?v=efb8a3a019",
+  "js/constants.js?v=efb8a3a019",
+  "js/queue.js?v=efb8a3a019",
+  "js/cin-parser.js?v=efb8a3a019",
+  "js/storage.js?v=efb8a3a019",
+  "js/bottlenecks.js?v=efb8a3a019",
+  "js/chart.js?v=efb8a3a019",
+  "js/keyboard.js?v=efb8a3a019",
+  "js/decomp-wheel.js?v=efb8a3a019",
+  "js/zhuyin.js?v=efb8a3a019",
+  "js/chat-mode.js?v=efb8a3a019",
+  "js/carousel.js?v=efb8a3a019",
   "manifest.webmanifest",
   "data/data.json",
   "data/zhuyin.json",
@@ -35,7 +36,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return Promise.allSettled(
-        CORE_ASSETS.map((asset) => cache.add(asset).catch(() => null))
+        CORE_ASSETS.map((asset) => cache.add(new Request(asset, { cache: "no-cache" })).catch(() => null))
       );
     }).then(() => {
       return self.skipWaiting();
@@ -81,8 +82,9 @@ self.addEventListener("fetch", (event) => {
 
   if (isNavigation || isCode) {
     // Network-First for HTML / JS / CSS / JSON
+    // no-cache：一律向伺服器確認有無新版，否則 fetch 仍可能拿到瀏覽器快取裡的舊檔
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-cache" })
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const copy = networkResponse.clone();
