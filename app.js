@@ -10,11 +10,12 @@ import {
 
 import {
   loadJSON, saveJSON, loadBest, loadHist, openIndexedDB, loadTableFromIDB, saveTableToIDB,
-  fetchOrLoadCached, loadBoshiamyFromIDB, saveBoshiamyToIDB,
-  IDB_KEY_BOSHIAMY, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE
+  fetchOrLoadCached, removeTablesFromIDB, loadBoshiamyFromIDB, saveBoshiamyToIDB,
+  IDB_KEY_BOSHIAMY, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_OLD_KEYS
 } from "./js/storage.js";
 
 import { parseCinTable } from "./js/cin-parser.js";
+import { zhuyinAt } from "./js/zhuyin.js";
 import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js";
 import {
   renderResultChart, setupChartInteractions, setLastResultTelemetry, getLastResultTelemetry
@@ -96,6 +97,9 @@ let decompMethod = "cangjie";
 let state = null;
 let carousel = null;
 let currentBottleneckDrillText = "";
+
+// 觸控手機（直向或橫向）
+const PHONE_QUERY = window.matchMedia("(pointer: coarse) and (max-width: 680px), (pointer: coarse) and (max-height: 500px)");
 
 // ---- 抽題隊列（Queue 演算法相容區）----
 const QUEUE = {};
@@ -215,7 +219,8 @@ function lifeCompleted() {
 
 // ---- 主題與偏好管理 ----
 function getSavedTheme() {
-  return localStorage.getItem(LS_THEME) || "system";
+  const saved = loadJSON(LS_THEME, "system");
+  return saved === "dark" || saved === "light" ? saved : "system";
 }
 
 function applyTheme(theme) {
@@ -637,6 +642,7 @@ function showHome() {
   }
   resultOverlay.classList.add("hidden");
   practiceView.classList.add("hidden");
+  document.body.classList.remove("is-practicing");
   homeView.classList.remove("hidden");
   stopTimer();
   renderHome();
@@ -646,6 +652,7 @@ function showPractice() {
   homeView.classList.add("hidden");
   resultOverlay.classList.add("hidden");
   practiceView.classList.remove("hidden");
+  document.body.classList.add("is-practicing");
   if (changeCustomTextBtn) {
     changeCustomTextBtn.classList.toggle("hidden", state.modeKey !== "custom_text");
   }
@@ -655,41 +662,50 @@ function showPractice() {
   }
 }
 
+// 忘記切換輸入法時打進來的英文：只看「目標不是英文」的位置，題目本身的英文（例如「VIP卡」）不算
+function straySpans(typed, target, offset) {
+  const isLetter = (ch) => ch !== undefined && /[a-zA-Z]/.test(ch);
+  const spans = [];
+  let count = 0;
+  for (let i = 0; i < typed.length; i++) {
+    if (!isLetter(typed[i]) || isLetter(target[offset + i])) continue;
+    // 從第一個誤打的字母起，連同後面相連的字母一起算
+    let end = i;
+    while (end < typed.length && isLetter(typed[end])) end++;
+    spans.push([i, end]);
+    count += end - i;
+    i = end;
+  }
+  return { spans, count };
+}
+
 // 英文誤入保護：自動攔截並消除誤打英文字母，不作廢整題
 function checkEnglishProtection(val) {
   if (!state || state.finished || state.composing) return false;
   if (state.modeKey === "mixed_zh_en") return false;
-  const layout = getCurrentLayout();
-  if (layout === "boshiamy") return false;
+  if (getCurrentLayout() === "boshiamy") return false;
 
-  const info = getCurrentPosInfo();
-  const curTargetChar = info ? info.char : "";
-  if (/[a-zA-Z]/.test(curTargetChar)) return false;
-
-  const letters = (val || "").match(/[a-zA-Z]/g);
-  if (letters && letters.length >= 2) {
-    triggerEnglishProtection();
-    return true;
-  }
-  return false;
+  const li = state.lineIdx;
+  const typed = Array.from(val || "");
+  const target = Array.from(state.lines[li] || "");
+  const { spans, count } = straySpans(typed, target, Array.from(inputPrefix(li)).length);
+  if (count < 2) return false;
+  for (const [start, end] of spans.reverse()) typed.splice(start, end - start);
+  triggerEnglishProtection(typed.join(""));
+  return true;
 }
 
-function triggerEnglishProtection() {
-  if (!state || state.finished) return;
+function triggerEnglishProtection(cleaned) {
   const inputEl = state.currentInputEl;
-  if (inputEl) {
-    const currentVal = inputEl.value || "";
-    const cleaned = currentVal.replace(/[a-zA-Z]+/g, "");
-    inputEl.value = cleaned;
-    state.inputs[state.lineIdx] = inputPrefix(state.lineIdx) + cleaned;
-    inputEl.classList.remove("input-shake");
-    void inputEl.offsetWidth;
-    inputEl.classList.add("input-shake");
-    setTimeout(() => {
-      if (inputEl) inputEl.classList.remove("input-shake");
-    }, 500);
-  }
-  hint("⚠️ 偵測到英文輸入法，請切換至中文輸入法！（已為您自動消除誤打英文字母）");
+  if (!inputEl) return;
+  inputEl.value = cleaned;
+  state.lastInputVal = cleaned;
+  state.inputs[state.lineIdx] = inputPrefix(state.lineIdx) + cleaned;
+  inputEl.classList.remove("input-shake");
+  void inputEl.offsetWidth;
+  inputEl.classList.add("input-shake");
+  setTimeout(() => inputEl.classList.remove("input-shake"), 500);
+  paint();
 }
 
 function startRound(modeKey) {
@@ -812,6 +828,12 @@ function startRound(modeKey) {
   }
 }
 
+// 這段時間不接受輸入，但保留焦點讓手機鍵盤維持開啟
+function isInputLocked() {
+  if (!state || state.finished) return true;
+  return state.modeKey === "life_situations" && state.animationPhase !== ANIMATION_PHASE.USER_TYPING;
+}
+
 function syncInputState() {
   const inp = state && state.currentInputEl;
   if (!inp) return;
@@ -830,24 +852,283 @@ function syncInputState() {
     inp.placeholder = active
       ? `第 ${li + 1} / ${state.lines.length} 行：在此輸入…（${isLastLine ? "打滿即完成" : "打滿自動換行"}）`
       : "（已完成）";
-    inp.disabled = !active || !lifeActive;
+    inp.disabled = !active;
   } else if (isChat) {
     inp.placeholder = active
       ? (lifeActive ? "輸入訊息…（打滿按 Enter 送出）" : "等對方回覆…")
       : "（已完成）";
-    inp.disabled = !active || !lifeActive;
+    // 等對方回覆時不停用輸入框：停用會讓手機鍵盤收起，改由 isInputLocked() 擋下輸入
+    inp.disabled = false;
   } else {
     inp.placeholder = active ? "在此輸入…" : "（已完成）";
-    inp.disabled = !active || !lifeActive;
+    inp.disabled = !active;
   }
+}
+
+// 整個網站共用同一個輸入框：換題、換行時若重建元素，手機鍵盤會收起
+let practiceInput = null;
+
+function createPracticeInput() {
+  const inp = document.createElement("input");
+  practiceInput = inp;
+  inp.type = "text";
+  inp.autocomplete = "off"; inp.autocorrect = "off"; inp.autocapitalize = "off"; inp.spellcheck = false;
+
+  inp.addEventListener("compositionstart", () => {
+    if (isInputLocked()) return;
+    ensureTimerStarted();
+    state.composing = true;
+    state.compositionStartAt = Date.now();
+    state.selectionStartAt = null;
+    state.selectionInteractionDuration = 0;
+    state.composingText = "";
+    state.composingRawText = "";
+    state.composingKeys = [];
+    state.composingKeysBase = 0;
+    state.frozenCangjieHint = cangjieHint ? cangjieHint.innerHTML : null;
+    state.frozenCangjieInfo = getCurrentPosInfo();
+    paint();
+  });
+  inp.addEventListener("compositionupdate", (e) => {
+    if (isInputLocked() || !state.composing) return;
+    const li = state.lineIdx;
+    ensureTimerStarted();
+    state.composingRawText = e.data || state.composingRawText;
+    state.composingText = e.data || state.composingText;
+    onCommitted(li);
+    paint();
+  });
+  inp.addEventListener("compositionend", (e) => {
+    if (isInputLocked()) {
+      if (state) state.composing = false;
+      if (state && !state.finished) inp.value = "";
+      return;
+    }
+    const li = state.lineIdx;
+    ensureTimerStarted();
+    const compEndNow = Date.now();
+    let imeDuration = 0;
+    if (state.selectionStartAt) {
+      imeDuration = compEndNow - state.selectionStartAt;
+    } else if (state.compositionStartAt) {
+      imeDuration = compEndNow - state.compositionStartAt;
+    }
+    state.selectionInteractionDuration = Math.max(0, imeDuration);
+    state.composing = false;
+    state.compositionStartAt = null;
+    state.composingText = "";
+    state.composingRawText = "";
+    state.composingKeys = [];
+    state.composingKeysBase = 0;
+    state.frozenCangjieHint = null;
+    state.frozenCangjieInfo = null;
+    if (checkEnglishProtection(e.target.value)) return;
+    state.inputs[li] = inputPrefix(li) + e.target.value;
+    onCommitted(li);
+    paint();
+    maybeFinish();
+    const enterCommit = state.enterCommitAt && Date.now() - state.enterCommitAt < 500;
+    state.enterCommitAt = null;
+    if (enterCommit && !state.finished && state.lineIdx === li && state.modeKey !== "life_situations" &&
+        Array.from(state.inputs[li] || "").length < Array.from(state.lines[li] || "").length) {
+      collapseTypedInput(li, inp);
+    }
+    focusCurrent();
+  });
+  inp.addEventListener("input", (e) => {
+    if (isInputLocked()) {
+      if (state && !state.finished && !e.isComposing) inp.value = "";
+      return;
+    }
+    const li = state.lineIdx;
+    ensureTimerStarted();
+    if (checkEnglishProtection(e.target.value)) return;
+    if (e.inputType === "deleteContentBackward" || e.inputType === "deleteContentForward") {
+      clearKeyError(onKeyboard, state);
+      setHintDefault();
+    }
+    if (state && typeof state.lastInputVal === "string" && e.target.value.length < state.lastInputVal.length) {
+      clearKeyError(onKeyboard, state);
+      setHintDefault();
+    }
+    if (state) state.lastInputVal = e.target.value;
+
+    if (state.composing) {
+      const val = e.target.value;
+      const layoutNow = getCurrentLayout();
+      const isCodeNow = layoutNow === "cangjie" || layoutNow === "boshiamy" || layoutNow === "sucheng";
+      const hasTrailingPreedit = isCodeNow
+        ? /[a-zA-Z日月金木水火土竹戈十大中一弓人心手口尸廿山女田難卜重]$/.test(val)
+        : /[ㄅ-ㄩˊˇˋ˙]$/.test(val);
+      if (hasTrailingPreedit) {
+        state.composingText = val;
+        state.composingRawText = val;
+      } else {
+        state.composingText = "";
+        state.composingRawText = "";
+      }
+      onCommitted(li);
+      paint();
+      return;
+    }
+    state.forceCollapse = null;
+    state.inputs[li] = inputPrefix(li) + e.target.value;
+    onCommitted(li);
+    paint();
+    maybeFinish();
+  });
+  inp.addEventListener("keydown", (e) => {
+    if (!state) return;
+    const li = state.lineIdx;
+    if (!isInputLocked()) {
+      const now = Date.now();
+      if (state.charStartTime == null) state.charStartTime = now;
+      if (state.charFirstKeyTime == null) state.charFirstKeyTime = now;
+      if (e.key === "Backspace" || e.code === "Backspace" || e.keyCode === 8) {
+        state.charBackspaces = (state.charBackspaces || 0) + 1;
+      }
+    }
+    const ignoreCodes = new Set([
+      "Tab", "Escape", "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight",
+      "AltLeft", "AltRight", "MetaLeft", "MetaRight", "CapsLock",
+      "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
+      "Home", "End", "PageUp", "PageDown", "Insert", "Delete",
+      "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+      "ContextMenu", "NumLock", "ScrollLock", "Pause"
+    ]);
+    const ignoreKeys = new Set([
+      "Tab", "Escape", "Shift", "Control", "Alt", "Meta", "CapsLock",
+      "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
+      "Home", "End", "PageUp", "PageDown", "Insert", "Delete",
+      "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"
+    ]);
+    const isModifierOrNav = ignoreCodes.has(e.code) || ignoreKeys.has(e.key) || e.ctrlKey || e.altKey || e.metaKey;
+    const isBackspace = e.key === "Backspace" || e.code === "Backspace" || e.keyCode === 8;
+    const isEnter = e.key === "Enter" || e.code === "Enter" || e.keyCode === 13;
+
+    if (!isInputLocked()) {
+      const isSelectionNavOrChoice = (
+        e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowRight" || e.key === "ArrowLeft" ||
+        e.code === "ArrowDown" || e.code === "ArrowUp" || e.code === "ArrowRight" || e.code === "ArrowLeft" ||
+        e.key === "PageDown" || e.key === "PageUp" ||
+        /^[0-9]$/.test(e.key) || /^Digit[0-9]$/.test(e.code) || /^Numpad[0-9]$/.test(e.code) ||
+        isEnter || e.key === " " || e.code === "Space"
+      );
+      if (!isModifierOrNav || isBackspace || isEnter || ((state.composing || state.compositionStartAt) && isSelectionNavOrChoice)) {
+        state.totalKeys = (state.totalKeys || 0) + 1;
+      }
+    }
+
+    if (isBackspace) {
+      clearKeyError(onKeyboard, state);
+      setHintDefault();
+    }
+
+    // Flash feedback for on-screen keyboard: white = correct, red = wrong (persist until Backspace)
+    if (onKeyboard && onKeyboardWrap && !onKeyboardWrap.classList.contains("hidden") && !isBackspace && !isEnter && !isModifierOrNav) {
+      const expected = getCurrentExpectedKey();
+      if (expected) {
+        let pressedEl = null;
+        if (e.code) {
+          pressedEl = onKeyboard.querySelector(`.on-kb-key[data-code="${e.code}"]`);
+        }
+        if (!pressedEl && e.key && e.key !== "Process") {
+          const k = e.key.toLowerCase();
+          pressedEl = k === " "
+            ? onKeyboard.querySelector('.on-kb-key[data-code="Space"]')
+            : findOnKbKey(k, onKeyboard);
+        }
+
+        if (pressedEl) {
+          const isSpacePress = e.code === "Space" || (expected.isSpace && (e.code === "Digit1" || e.key === "1")) || (e.key === " " && e.key !== "Process");
+          let isCorrect = false;
+
+          if (expected.isSpace) {
+            isCorrect = isSpacePress;
+          } else if (isSpacePress) {
+            isCorrect = false;
+          } else {
+            isCorrect = (
+              (expected.code && pressedEl.dataset.code === expected.code) ||
+              (expected.el && pressedEl === expected.el) ||
+              (expected.key && pressedEl.dataset.key && pressedEl.dataset.key.toLowerCase() === expected.key.toLowerCase())
+            );
+          }
+
+          if (isCorrect) {
+            flashKeyElement(pressedEl, "flash-white");
+            clearKeyError(onKeyboard, state);
+            setHintDefault();
+          } else {
+            flashKeyElement(pressedEl, "flash-red");
+            onKeyboard.querySelectorAll(".is-error").forEach((k) => k.classList.remove("is-error"));
+            pressedEl.classList.add("is-error");
+            if (state) state.lastKeyError = pressedEl.dataset.code || pressedEl.dataset.key || "error";
+            hint("❌ 按錯鍵 — 請按 Backspace 修改");
+          }
+        }
+      }
+    }
+
+    if (state && !state.finished && (state.composing || state.compositionStartAt)) {
+      let pressedLetter = null;
+      if (/^[a-zA-Z]$/.test(e.key)) {
+        pressedLetter = e.key.toLowerCase();
+      } else if (e.code && CODE_TO_KEY[e.code]) {
+        pressedLetter = CODE_TO_KEY[e.code];
+      }
+      if (pressedLetter) state.composingKeys.push(pressedLetter);
+      else if (isBackspace) state.composingKeys.pop();
+    } else if (!isBackspace && !isModifierOrNav && e.key && e.key !== "Process") {
+      if (/^[a-zA-Z]$/.test(e.key)) {
+        state.composingKeys.push(e.key.toLowerCase());
+      } else if (e.code && CODE_TO_KEY[e.code]) {
+        state.composingKeys.push(CODE_TO_KEY[e.code]);
+      }
+    }
+
+    if (isEnter) {
+      e.preventDefault();
+      // 只有 IME 自己吃掉的 Enter（isComposing / keyCode 229）才略過；state.composing 若殘留為 true 不應卡住 Enter
+      if (state.composing && (e.isComposing || e.keyCode === 229)) {
+        // 這個 Enter 是用來確認選字：記下來，compositionend 後一併收起輸入框（只需按一次 Enter）
+        state.enterCommitAt = Date.now();
+        return;
+      }
+      const isLife = state.modeKey === "life_situations";
+      const targetLen = Array.from(state.lines[li] || "").length;
+      const cur = Array.from(state.inputs[li] || "").length;
+      if (isLife) {
+        if (state.animationPhase !== ANIMATION_PHASE.USER_TYPING) {
+          if (state.animationPhase === ANIMATION_PHASE.PAUSE_BRIEF) hint("對方正在輸入…");
+          else if (state.animationPhase === ANIMATION_PHASE.USER_SENT) hint("訊息送出中…");
+          else hint("等對方氣泡出現…");
+          return;
+        }
+        if (cur < targetLen) {
+          hint("這句還沒打完（" + cur + "/" + targetLen + "）。打滿按 Enter 送出。");
+          return;
+        }
+        lifeUserSent();
+        return;
+      }
+      if (cur < targetLen) {
+        if (collapseTypedInput(li, inp)) return;
+        hint("本行還沒打完（" + cur + "/" + targetLen + "）。打滿按 Enter。");
+        return;
+      }
+      advance(li);
+    }
+  });
+
+  $("#inputBox").appendChild(inp);
+  return inp;
 }
 
 function renderPractice() {
   clearKeyError(onKeyboard, state);
   const box = $("#targetBox");
-  const inBox = $("#inputBox");
   box.innerHTML = "";
-  inBox.innerHTML = "";
 
   const isChat = state.modeKey === "life_situations";
   if (isChat) {
@@ -947,250 +1228,14 @@ function renderPractice() {
   }
 
   const li = state.lineIdx;
-  const inp = document.createElement("input");
-  inp.type = "text";
+  const inp = practiceInput || createPracticeInput();
+  inp.classList.remove("input-shake");
   inp.value = Array.from(state.inputs[li] || "").slice(Array.from(inputPrefix(li)).length).join("");
-  inp.autocomplete = "off"; inp.autocorrect = "off"; inp.autocapitalize = "off"; inp.spellcheck = false;
+  inp.enterKeyHint = isChat ? "send" : "enter";
   inp.setAttribute("aria-label", `第 ${li + 1} 行輸入`);
   inp.dataset.line = li;
   state.currentInputEl = inp;
   syncInputState();
-
-  inp.addEventListener("compositionstart", () => {
-    ensureTimerStarted();
-    state.composing = true;
-    state.compositionStartAt = Date.now();
-    state.selectionStartAt = null;
-    state.selectionInteractionDuration = 0;
-    state.composingText = "";
-    state.composingRawText = "";
-    state.composingKeys = [];
-    state.composingKeysBase = 0;
-    state.frozenCangjieHint = cangjieHint ? cangjieHint.innerHTML : null;
-    state.frozenCangjieInfo = getCurrentPosInfo();
-    paint();
-  });
-  inp.addEventListener("compositionupdate", (e) => {
-    ensureTimerStarted();
-    state.composingRawText = e.data || state.composingRawText;
-    state.composingText = e.data || state.composingText;
-    onCommitted(li);
-    paint();
-  });
-  inp.addEventListener("compositionend", (e) => {
-    ensureTimerStarted();
-    const compEndNow = Date.now();
-    let imeDuration = 0;
-    if (state.selectionStartAt) {
-      imeDuration = compEndNow - state.selectionStartAt;
-    } else if (state.compositionStartAt) {
-      imeDuration = compEndNow - state.compositionStartAt;
-    }
-    state.selectionInteractionDuration = Math.max(0, imeDuration);
-    state.composing = false;
-    state.compositionStartAt = null;
-    state.composingText = "";
-    state.composingRawText = "";
-    state.composingKeys = [];
-    state.composingKeysBase = 0;
-    state.frozenCangjieHint = null;
-    state.frozenCangjieInfo = null;
-    if (checkEnglishProtection(e.target.value)) return;
-    state.inputs[li] = inputPrefix(li) + e.target.value;
-    onCommitted(li);
-    paint();
-    maybeFinish();
-    const enterCommit = state.enterCommitAt && Date.now() - state.enterCommitAt < 500;
-    state.enterCommitAt = null;
-    if (enterCommit && !state.finished && state.lineIdx === li && state.modeKey !== "life_situations" &&
-        Array.from(state.inputs[li] || "").length < Array.from(state.lines[li] || "").length) {
-      collapseTypedInput(li, inp);
-    }
-    focusCurrent();
-  });
-  inp.addEventListener("input", (e) => {
-    ensureTimerStarted();
-    if (checkEnglishProtection(e.target.value)) return;
-    if (e.inputType === "deleteContentBackward" || e.inputType === "deleteContentForward") {
-      clearKeyError(onKeyboard, state);
-      setHintDefault();
-    }
-    if (state && typeof state.lastInputVal === "string" && e.target.value.length < state.lastInputVal.length) {
-      clearKeyError(onKeyboard, state);
-      setHintDefault();
-    }
-    if (state) state.lastInputVal = e.target.value;
-
-    if (state.composing) {
-      const val = e.target.value;
-      const layoutNow = getCurrentLayout();
-      const isCodeNow = layoutNow === "cangjie" || layoutNow === "boshiamy" || layoutNow === "sucheng";
-      const hasTrailingPreedit = isCodeNow
-        ? /[a-zA-Z日月金木水火土竹戈十大中一弓人心手口尸廿山女田難卜重]$/.test(val)
-        : /[ㄅ-ㄩˊˇˋ˙]$/.test(val);
-      if (hasTrailingPreedit) {
-        state.composingText = val;
-        state.composingRawText = val;
-      } else {
-        state.composingText = "";
-        state.composingRawText = "";
-      }
-      onCommitted(li);
-      paint();
-      return;
-    }
-    state.forceCollapse = null;
-    state.inputs[li] = inputPrefix(li) + e.target.value;
-    onCommitted(li);
-    paint();
-    maybeFinish();
-  });
-  inp.addEventListener("keydown", (e) => {
-    if (state && !state.finished) {
-      const now = Date.now();
-      if (state.charStartTime == null) state.charStartTime = now;
-      if (state.charFirstKeyTime == null) state.charFirstKeyTime = now;
-      if (e.key === "Backspace" || e.code === "Backspace" || e.keyCode === 8) {
-        state.charBackspaces = (state.charBackspaces || 0) + 1;
-      }
-    }
-    const ignoreCodes = new Set([
-      "Tab", "Escape", "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight",
-      "AltLeft", "AltRight", "MetaLeft", "MetaRight", "CapsLock",
-      "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
-      "Home", "End", "PageUp", "PageDown", "Insert", "Delete",
-      "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
-      "ContextMenu", "NumLock", "ScrollLock", "Pause"
-    ]);
-    const ignoreKeys = new Set([
-      "Tab", "Escape", "Shift", "Control", "Alt", "Meta", "CapsLock",
-      "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown",
-      "Home", "End", "PageUp", "PageDown", "Insert", "Delete",
-      "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"
-    ]);
-    const isModifierOrNav = ignoreCodes.has(e.code) || ignoreKeys.has(e.key) || e.ctrlKey || e.altKey || e.metaKey;
-    const isBackspace = e.key === "Backspace" || e.code === "Backspace" || e.keyCode === 8;
-    const isEnter = e.key === "Enter" || e.code === "Enter" || e.keyCode === 13;
-
-    if (state && !state.finished) {
-      const isSelectionNavOrChoice = (
-        e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowRight" || e.key === "ArrowLeft" ||
-        e.code === "ArrowDown" || e.code === "ArrowUp" || e.code === "ArrowRight" || e.code === "ArrowLeft" ||
-        e.key === "PageDown" || e.key === "PageUp" ||
-        /^[0-9]$/.test(e.key) || /^Digit[0-9]$/.test(e.code) || /^Numpad[0-9]$/.test(e.code) ||
-        isEnter || e.key === " " || e.code === "Space"
-      );
-      if (!isModifierOrNav || isBackspace || isEnter || ((state.composing || state.compositionStartAt) && isSelectionNavOrChoice)) {
-        state.totalKeys = (state.totalKeys || 0) + 1;
-      }
-    }
-
-    if (isBackspace) {
-      clearKeyError(onKeyboard, state);
-      setHintDefault();
-    }
-
-    // Flash feedback for on-screen keyboard: white = correct, red = wrong (persist until Backspace)
-    if (onKeyboard && onKeyboardWrap && !onKeyboardWrap.classList.contains("hidden") && !isBackspace && !isEnter && !isModifierOrNav) {
-      const expected = getCurrentExpectedKey();
-      if (expected) {
-        let pressedEl = null;
-        if (e.code) {
-          pressedEl = onKeyboard.querySelector(`.on-kb-key[data-code="${e.code}"]`);
-        }
-        if (!pressedEl && e.key && e.key !== "Process") {
-          const k = e.key.toLowerCase();
-          pressedEl = k === " "
-            ? onKeyboard.querySelector('.on-kb-key[data-code="Space"]')
-            : findOnKbKey(k, onKeyboard);
-        }
-
-        if (pressedEl) {
-          const isSpacePress = e.code === "Space" || (expected.isSpace && (e.code === "Digit1" || e.key === "1")) || (e.key === " " && e.key !== "Process");
-          let isCorrect = false;
-
-          if (expected.isSpace) {
-            isCorrect = isSpacePress;
-          } else if (isSpacePress) {
-            isCorrect = false;
-          } else {
-            isCorrect = (
-              (expected.code && pressedEl.dataset.code === expected.code) ||
-              (expected.el && pressedEl === expected.el) ||
-              (expected.key && pressedEl.dataset.key && pressedEl.dataset.key.toLowerCase() === expected.key.toLowerCase())
-            );
-          }
-
-          if (isCorrect) {
-            flashKeyElement(pressedEl, "flash-white");
-            clearKeyError(onKeyboard, state);
-            setHintDefault();
-          } else {
-            flashKeyElement(pressedEl, "flash-red");
-            onKeyboard.querySelectorAll(".is-error").forEach((k) => k.classList.remove("is-error"));
-            pressedEl.classList.add("is-error");
-            if (state) state.lastKeyError = pressedEl.dataset.code || pressedEl.dataset.key || "error";
-            hint("❌ 按錯鍵 — 請按 Backspace 修改");
-          }
-        }
-      }
-    }
-
-    if (state && !state.finished && (state.composing || state.compositionStartAt)) {
-      let pressedLetter = null;
-      if (/^[a-zA-Z]$/.test(e.key)) {
-        pressedLetter = e.key.toLowerCase();
-      } else if (e.code && CODE_TO_KEY[e.code]) {
-        pressedLetter = CODE_TO_KEY[e.code];
-      }
-      if (pressedLetter) state.composingKeys.push(pressedLetter);
-      else if (isBackspace) state.composingKeys.pop();
-    } else if (!isBackspace && !isModifierOrNav && e.key && e.key !== "Process") {
-      if (/^[a-zA-Z]$/.test(e.key)) {
-        state.composingKeys.push(e.key.toLowerCase());
-      } else if (e.code && CODE_TO_KEY[e.code]) {
-        state.composingKeys.push(CODE_TO_KEY[e.code]);
-      }
-    }
-
-    if (isEnter) {
-      e.preventDefault();
-      // 只有 IME 自己吃掉的 Enter（isComposing / keyCode 229）才略過；state.composing 若殘留為 true 不應卡住 Enter
-      if (state.composing && (e.isComposing || e.keyCode === 229)) {
-        // 這個 Enter 是用來確認選字：記下來，compositionend 後一併收起輸入框（只需按一次 Enter）
-        state.enterCommitAt = Date.now();
-        return;
-      }
-      const isLife = state.modeKey === "life_situations";
-      const targetLen = Array.from(state.lines[li]).length;
-      const cur = Array.from(state.inputs[li] || "").length;
-      if (isLife) {
-        if (state.animationPhase !== ANIMATION_PHASE.USER_TYPING) {
-          if (state.animationPhase === ANIMATION_PHASE.PAUSE_BRIEF) hint("對方正在輸入…");
-          else if (state.animationPhase === ANIMATION_PHASE.USER_SENT) hint("訊息送出中…");
-          else hint("等對方氣泡出現…");
-          return;
-        }
-        if (cur < targetLen) {
-          hint("這句還沒打完（" + cur + "/" + targetLen + "）。打滿按 Enter 送出。");
-          return;
-        }
-        lifeUserSent();
-        return;
-      }
-      if (cur < targetLen) {
-        if (collapseTypedInput(li, inp)) return;
-        hint("本行還沒打完（" + cur + "/" + targetLen + "）。打滿按 Enter。");
-        return;
-      }
-      advance(li);
-    }
-  });
-
-  inBox.appendChild(inp);
-  state.currentInputEl = inp;
-  inp.addEventListener("keyup", () => ensureTimerStarted());
-  inp.addEventListener("beforeinput", () => ensureTimerStarted());
 
   updateHud();
   setHintDefault();
@@ -1201,9 +1246,11 @@ function renderPractice() {
 
 function renderOnKeyboard() {
   if (!onKeyboardWrap || !onKeyboard) return;
-  const show = isOnKeyboardEnabled() && state && !state.finished;
+  // 手機本身就有螢幕鍵盤，再畫一個 22px 寬的鍵位圖只會擋住題目；保留輸入法選單切換拆字提示
+  const isPhone = PHONE_QUERY.matches;
+  const show = !isPhone && isOnKeyboardEnabled() && state && !state.finished;
   onKeyboardWrap.classList.toggle("hidden", !show);
-  if (layoutLabel) layoutLabel.style.display = show ? "" : "none";
+  if (layoutLabel) layoutLabel.style.display = show || isPhone ? "" : "none";
   if (practiceView) practiceView.classList.toggle("onkb-on", show);
   if (!show) return;
   const layout = (loadJSON(LS_ONKB, {}) || {}).layout || (layoutSelect ? layoutSelect.value : "bopomofo");
@@ -1214,7 +1261,7 @@ function renderOnKeyboard() {
           clearKeyError(onKeyboard, state);
           setHintDefault();
           const inp = state && state.currentInputEl;
-          if (inp && !inp.disabled) {
+          if (inp && !inp.disabled && !isInputLocked()) {
             inp.value = Array.from(inp.value).slice(0, -1).join("");
             inp.dispatchEvent(new Event("input", { bubbles: true }));
           }
@@ -1222,7 +1269,7 @@ function renderOnKeyboard() {
           typeOnKeyboardKey(" ", key);
         } else if (item.type === "enter") {
           const inp = state && state.currentInputEl;
-          if (inp && !inp.disabled) {
+          if (inp && !inp.disabled && !isInputLocked()) {
             inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
           }
         } else if (item.key) {
@@ -1259,7 +1306,7 @@ function renderOnKeyboard() {
 
 function typeOnKeyboardKey(ch, keyEl) {
   const inp = state && state.currentInputEl;
-  if (!inp || inp.disabled) return;
+  if (!inp || inp.disabled || isInputLocked()) return;
   const exp = getCurrentExpectedKey();
   if (exp && exp.key) {
     const isTarget = exp.isSpace
@@ -1276,9 +1323,45 @@ function typeOnKeyboardKey(ch, keyEl) {
 }
 
 function focusCurrent() {
+  // 剛關閉視窗時背景還是 inert，無法取得焦點；先同步狀態
+  updateInert();
   if (state && state.currentInputEl && !state.currentInputEl.disabled) {
     state.currentInputEl.focus();
   }
+}
+
+// 手機鍵盤開啟時可視範圍會變小，讓練習畫面剛好填滿鍵盤上方的空間
+function syncViewport() {
+  const vv = window.visualViewport;
+  // 使用者自己放大畫面時不跟著縮
+  if (!vv || vv.scale > 1.05) return;
+  const root = document.documentElement.style;
+  root.setProperty("--vv-height", `${Math.round(vv.height)}px`);
+  root.setProperty("--vv-top", `${Math.round(vv.offsetTop)}px`);
+  document.body.classList.toggle("is-short", PHONE_QUERY.matches && vv.height < 430);
+  document.body.classList.toggle("is-tiny", PHONE_QUERY.matches && vv.height < 230);
+  if (!state || state.finished || practiceView.classList.contains("hidden")) return;
+  scrollTargetIntoView();
+}
+
+function scrollTargetIntoView() {
+  const box = $("#targetBox");
+  if (!box) return;
+  const chatBody = box.querySelector(".chat-body");
+  if (chatBody) {
+    const cur = chatBody.querySelector(".char.current");
+    if (!cur) {
+      chatBody.scrollTop = chatBody.scrollHeight;
+      return;
+    }
+    // 回覆很長時，讓正在打的那一列留在對話框內
+    const c = cur.getBoundingClientRect();
+    const b = chatBody.getBoundingClientRect();
+    if (c.top < b.top + 6) chatBody.scrollTop += c.top - b.top - 6;
+    else if (c.bottom > b.bottom - 14) chatBody.scrollTop += c.bottom - b.bottom + 14;
+    return;
+  }
+  keepCurrentRowOnTop(box);
 }
 
 function ensureTimerStarted() {
@@ -1372,7 +1455,7 @@ function getCurrentPosInfo() {
     };
   }
   const ch = targetChars[pos];
-  const zhuyin = (ZHUYIN && (ZHUYIN.chars ? ZHUYIN.chars[ch] : ZHUYIN[ch])) || null;
+  const zhuyin = zhuyinAt(ZHUYIN, targetChars, pos);
   return {
     lineIdx: state.lineIdx,
     charIdx: pos,
@@ -1395,6 +1478,11 @@ function lettersFromPreedit(preedit) {
     }
   }
   return res;
+}
+
+// 拆字用的字典；注音帶入目前上下文的讀音，多音字才不會顯示錯
+function dictionariesFor(ch, zhuyin) {
+  return { BOSHIAMY, CANGJIE, ZHUYIN: ZHUYIN && { chars: { [ch]: zhuyin } } };
 }
 
 function paintCangjieHint() {
@@ -1420,12 +1508,13 @@ function paintCangjieHint() {
   state.frozenCangjieHint = cangjieHint.innerHTML;
   state.frozenCangjieInfo = info;
   const ch = info.char;
+  const dictionaries = dictionariesFor(ch, info.zhuyin);
   if (getDecompWheel()) {
     setDecompWheelChar(ch);
-    updateDecompWheelCardText({ BOSHIAMY, CANGJIE, ZHUYIN });
+    updateDecompWheelCardText(dictionaries);
     return;
   }
-  buildDecompWheel(cangjieHint, ch, decompMethod, { BOSHIAMY, CANGJIE, ZHUYIN }, {
+  buildDecompWheel(cangjieHint, ch, decompMethod, dictionaries, {
     onMethodChange: (newKey) => {
       if (newKey !== decompMethod) {
         decompMethod = newKey;
@@ -1687,6 +1776,29 @@ function displayFor(li) {
   return state.inputs[li] || "";
 }
 
+function keepCurrentRowOnTop(box) {
+  const currentCharEl = box.querySelector(".char.current");
+  if (currentCharEl) {
+    // 讓正在打的那一行（視覺列）固定在題目框第一行，直到捲到底（瀏覽器會自動限制在最大捲動量）
+    if (box.scrollHeight > box.clientHeight) {
+      const cRect = currentCharEl.getBoundingClientRect();
+      const bRect = box.getBoundingClientRect();
+      // 對齊「行框頂端」而非字形頂端，避免上一列的下半截露在框頂
+      const lh = parseFloat(getComputedStyle(currentCharEl.parentElement).lineHeight) || cRect.height;
+      const halfLeading = Math.max(0, (lh - cRect.height) / 2);
+      const firstChar = box.querySelector(".char");
+      const onFirstRow = firstChar && Math.abs(firstChar.getBoundingClientRect().top - cRect.top) < 2;
+      if (onFirstRow) {
+        // 還在第一列：不捲動，保留原本的上緣留白；從第二列起才開始對齊
+        if (box.scrollTop !== 0) box.scrollTop = 0;
+      } else {
+        const delta = cRect.top - halfLeading - (bRect.top + box.clientTop);
+        if (Math.abs(delta) > 2) box.scrollTop += delta;
+      }
+    }
+  }
+}
+
 function paint() {
   if (!state) return;
   const isChat = state.modeKey === "life_situations";
@@ -1743,26 +1855,7 @@ function paint() {
   const progEl = document.getElementById("progressBar");
   if (progEl) progEl.style.width = pct + "%";
 
-  const currentCharEl = box ? box.querySelector(".char.current") : null;
-  if (currentCharEl && box) {
-    // 讓正在打的那一行（視覺列）固定在題目框第一行，直到捲到底（瀏覽器會自動限制在最大捲動量）
-    if (box.scrollHeight > box.clientHeight) {
-      const cRect = currentCharEl.getBoundingClientRect();
-      const bRect = box.getBoundingClientRect();
-      // 對齊「行框頂端」而非字形頂端，避免上一列的下半截露在框頂
-      const lh = parseFloat(getComputedStyle(currentCharEl.parentElement).lineHeight) || cRect.height;
-      const halfLeading = Math.max(0, (lh - cRect.height) / 2);
-      const firstChar = box.querySelector(".char");
-      const onFirstRow = firstChar && Math.abs(firstChar.getBoundingClientRect().top - cRect.top) < 2;
-      if (onFirstRow) {
-        // 還在第一列：不捲動，保留原本的上緣留白；從第二列起才開始對齊
-        if (box.scrollTop !== 0) box.scrollTop = 0;
-      } else {
-        const delta = cRect.top - halfLeading - (bRect.top + box.clientTop);
-        if (Math.abs(delta) > 2) box.scrollTop += delta;
-      }
-    }
-  }
+  scrollTargetIntoView();
 
   paintOnKeyboard();
   paintCangjieHint();
@@ -1790,7 +1883,7 @@ function onCommitted(lineIdx) {
       const latency = Math.max(0, firstKey - start);
       const ch = targetChars[i];
       let decomp = "—";
-      const dec = decompositionFor(ch, decompMethod, { BOSHIAMY, CANGJIE, ZHUYIN });
+      const dec = decompositionFor(ch, decompMethod, dictionariesFor(ch, zhuyinAt(ZHUYIN, targetChars, i)));
       if (dec && !dec.missing && !dec.isBoshiamyUninitialized) {
         if (dec.lettersOnly) decomp = Array.from(dec.code).map((c) => c.toUpperCase()).join(" ");
         else if (dec.radicals) decomp = `${dec.radicals} (${dec.code})`;
@@ -2791,6 +2884,17 @@ function bindGlobal() {
   setupChartInteractions();
 
   let chartResizeTimer = null;
+  PHONE_QUERY.addEventListener("change", () => {
+    if (!state) return;
+    renderOnKeyboard();
+    paintOnKeyboard();
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncViewport);
+    window.visualViewport.addEventListener("scroll", syncViewport);
+    syncViewport();
+  }
+
   window.addEventListener("resize", () => {
     if (chartResizeTimer) clearTimeout(chartResizeTimer);
     chartResizeTimer = setTimeout(() => {
@@ -2805,6 +2909,8 @@ function bindGlobal() {
     if (resultOverlay.classList.contains("hidden")) return;
     if (e.isComposing || (state && state.composing) || e.keyCode === 229) return;
     if (e.code === "Space" || e.code === "Enter") {
+      // 焦點在按鈕上時交給按鈕自己處理，「回首頁」才不會變成下一回
+      if (e.target instanceof Element && e.target.closest("#resultOverlay button")) return;
       e.preventDefault();
       resultOverlay.classList.add("hidden");
       if (state) {
@@ -2954,6 +3060,7 @@ async function init() {
     fetchOrLoadCached(IDB_KEY_CANGJIE, "data/cangjie.json").then((d) => { CANGJIE = d; }).catch(() => { CANGJIE = null; }),
     loadBoshiamyFromIDB().then((d) => { BOSHIAMY = d; }).catch(() => { BOSHIAMY = null; }),
   ]).then(() => {
+    removeTablesFromIDB(IDB_OLD_KEYS);
     if (state && !state.finished) {
       paintOnKeyboard();
       paintCangjieHint();

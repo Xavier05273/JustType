@@ -116,13 +116,11 @@ def test_boshiamy_flow():
             overlay_btn.click()
             modal.wait_for(state="visible")
             title = page.locator("#boshiamyModalTitle")
-            sub = page.locator("#boshiamyModalSub")
             assert "啟用嘸蝦米模式" in title.inner_text()
-            assert "因版權限制，本站不內建嘸蝦米碼表" in sub.inner_text()
-            assert ".cin" in sub.inner_text()
+            assert ".cin" in page.locator("#boshiamyDropzone").inner_text()
 
             # 關閉彈窗
-            cancel_btn = page.locator("#cancelBoshiamyBtn")
+            cancel_btn = page.locator("#closeBoshiamyModalBtn")
             cancel_btn.click()
             assert modal.is_hidden()
 

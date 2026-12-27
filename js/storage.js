@@ -45,7 +45,8 @@ export const IDB_NAME = "justtype_db";
 export const IDB_VERSION = 1;
 export const IDB_STORE = "tables";
 export const IDB_KEY_BOSHIAMY = "boshiamy";
-export const IDB_KEY_ZHUYIN = "zhuyin_v2";
+export const IDB_KEY_ZHUYIN = "zhuyin_v3";
+export const IDB_OLD_KEYS = ["zhuyin", "zhuyin_v2"];
 export const IDB_KEY_CANGJIE = "cangjie_v2";
 
 export function openIndexedDB() {
@@ -94,6 +95,15 @@ export async function saveTableToIDB(key, table) {
   } catch {
     return false;
   }
+}
+
+// 清掉舊版字典，避免在使用者裝置上永久佔空間
+export async function removeTablesFromIDB(keys) {
+  try {
+    const db = await openIndexedDB();
+    const store = db.transaction(IDB_STORE, "readwrite").objectStore(IDB_STORE);
+    keys.forEach((key) => store.delete(key));
+  } catch {}
 }
 
 export async function fetchOrLoadCached(key, url) {

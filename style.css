@@ -1437,3 +1437,89 @@ html[data-theme="light"] .tooltip-decomp {
 /* 選項靠左、拆字提示維持靠右 */
 .practice-opts{order:-1;margin-left:0;margin-right:auto;justify-content:flex-start}
 .cangjie-bar .cangjie-hint{margin-left:auto}
+
+
+/* 結算視窗比螢幕高時可以捲動（margin:auto 置中，內容過高時頂端不會被切掉） */
+#resultOverlay{align-items:flex-start;overflow-y:auto;overscroll-behavior:contain}
+#resultOverlay>.modal{margin:auto}
+
+/* 沒開鍵位提示時，長文也在題目框內捲動，輸入框不會被推出畫面 */
+#practiceView:not(.onkb-on) .target-box:not(.chat-target){
+  max-height:max(120px, calc(100vh - 340px));
+  max-height:max(120px, calc(100dvh - 340px));
+  overflow-y:auto;scrollbar-width:thin;
+}
+
+/* ── 手機／矮視窗的打字畫面 ──
+   練習畫面固定填滿「可視範圍」（--vv-height 由 app.js 依 visualViewport 更新，會扣掉手機鍵盤），
+   題目框吃掉剩餘高度並在框內捲動，輸入框永遠貼在鍵盤上方。 */
+@media (max-width:680px),(max-height:500px){
+  body.is-practicing .topbar{display:none}
+  body.is-practicing{overflow:hidden}
+  #practiceView,#practiceView.onkb-on{
+    position:fixed;left:0;right:0;top:var(--vv-top,0px);
+    height:100vh;height:var(--vv-height,100dvh);max-width:none;
+    padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
+    overflow-y:auto;background:var(--bg);
+  }
+  #practiceView>*{flex-shrink:0}
+  #practiceView .practice-head,#practiceView.onkb-on .practice-head{gap:6px 8px;margin-bottom:6px}
+  #practiceView .practice-head .btn,#practiceView.onkb-on .practice-head .btn{padding:0 12px;min-height:40px;font-size:14px}
+  #practiceView .practice-title{font-size:14px;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #practiceView .hud{gap:10px;font-size:13px;flex-wrap:nowrap;white-space:nowrap}
+  #practiceView .progress-track,#practiceView.onkb-on .progress-track{margin-bottom:6px}
+  #practiceView .cangjie-bar{gap:4px 10px;margin-bottom:6px}
+  #practiceView .practice-opts{gap:0 12px;font-size:13px}
+  #practiceView .auto-advance-label{min-height:36px}
+  #practiceView .auto-advance-label input[type="checkbox"]{width:20px;height:20px}
+  #practiceView .settle-count-input{font-size:16px;min-height:32px}
+  #practiceView #layoutSelect{font-size:16px;min-height:36px}
+  #practiceView:not(.onkb-on) .target-box:not(.chat-target),#practiceView.onkb-on .target-box:not(.chat-target){
+    flex:0 1 auto;min-height:60px;max-height:none;padding:8px 10px;line-height:1.8;
+    overflow-y:auto;overscroll-behavior:contain;
+  }
+  #practiceView .chat-target{flex:0 1 auto;min-height:120px;max-height:none}
+  #practiceView .chat-header{padding:4px 12px}
+  #practiceView .chat-avatar{width:26px;height:26px;font-size:13px}
+  #practiceView .chat-body{padding:8px 12px 10px;min-height:0}
+  #practiceView .input-box,#practiceView.onkb-on .input-box{margin-top:8px}
+  #practiceView .input-box input{padding:8px 12px}
+
+  /* 結算按鈕固定在畫面底部，不必先捲到最下面 */
+  #resultOverlay{padding:10px}
+  #resultOverlay>.modal{width:100%;padding:12px 12px 0}
+  #resultOverlay .profiler-bottom-grid{display:contents}
+  #resultOverlay .profiler-actions-card{
+    position:sticky;bottom:-10px;z-index:1;display:flex;flex-direction:row;gap:8px;
+    margin:0 -12px;padding:10px 12px max(10px,env(safe-area-inset-bottom));
+    background:var(--panel);border:0;border-top:1px solid var(--line);border-radius:0 0 18px 18px;
+  }
+  #resultOverlay .profiler-actions-card .btn{flex:1 1 0;min-width:0;min-height:44px;padding:4px 6px;font-size:14px}
+
+  /* 首頁與視窗 */
+  .topbar{padding:8px 12px;gap:8px}
+  .topbar-actions{gap:6px}
+  .font-size-label,#themeText{display:none}
+  .topbar .btn,.topbar select{min-height:40px;white-space:nowrap}
+  .carousel-dots{gap:0}
+  .carousel-dot{position:relative;margin:0 5px}
+  .carousel-dot::after{content:"";position:absolute;inset:-17px -5px}
+  .custom-textarea{font-size:16px}
+}
+/* 矮到連兩行控制列都放不下時（手機鍵盤開啟、或橫向），先讓出空間給題目 */
+@media (max-width:680px),(max-height:500px){
+  body.is-short #practiceView .practice-opts{display:none}
+  body.is-short #practiceView .practice-head .btn{min-height:36px}
+  body.is-short #practiceView .cangjie-bar{margin-bottom:4px}
+}
+/* 橫向又開著鍵盤：只剩題目、輸入框與一列按鈕 */
+@media (max-width:680px),(max-height:500px){
+  body.is-tiny #practiceView{padding-top:4px;padding-bottom:4px}
+  body.is-tiny #practiceView .cangjie-bar,body.is-tiny #practiceView .progress-track{display:none}
+  body.is-tiny #practiceView .chat-header{display:none}
+  body.is-tiny #practiceView .chat-target{min-height:60px}
+}
+/* 手機不顯示鍵位圖，對應的開關也一併收起（條件需與 app.js 的 PHONE_QUERY 相同） */
+@media (pointer:coarse) and (max-width:680px),(pointer:coarse) and (max-height:500px){
+  #practiceView label[for="onKeyboardCheck"]{display:none}
+}

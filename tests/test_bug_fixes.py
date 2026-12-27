@@ -348,30 +348,32 @@ class TestBugFixes(unittest.TestCase):
                 # ====================================================
                 # 測試 6: 滾輪循環切換注音與卡片對齊驗證（防卡在一半）
                 # ====================================================
-                # 連續點擊 next 測試前進循環（注音 -> 倉頡 -> 嘸蝦米 -> 速成 -> 注音）
+                # 連續向下捲 測試前進循環（注音 -> 倉頡 -> 嘸蝦米 -> 速成 -> 注音）
                 expected_next = ["cangjie", "boshiamy", "sucheng", "bopomofo"]
                 for exp in expected_next:
-                    page.click(".decomp-wheel-next")
+                    page.hover("#cangjieHint")
+                    page.mouse.wheel(0, 40)
                     time.sleep(0.45)
                     center = page.evaluate("""() => {
                         const c = document.querySelector(".decomp-wheel-card.is-center");
                         return c ? { method: c.dataset.method, transform: c.style.transform } : null;
                     }""")
                     self.assertIsNotNone(center, "滾輪應有置中卡片")
-                    self.assertEqual(center["method"], exp, f"點擊 next 應切換至 {exp}")
+                    self.assertEqual(center["method"], exp, f"向下捲應切換至 {exp}")
                     self.assertIn("translateX(0px)", center["transform"], f"卡片 {exp} 應精確置中對齊（translateX(0px)），不應卡在半路")
 
-                # 連續點擊 prev 測試倒退循環（注音 -> 速成 -> 嘸蝦米 -> 倉頡 -> 注音）
+                # 連續向上捲 測試倒退循環（注音 -> 速成 -> 嘸蝦米 -> 倉頡 -> 注音）
                 expected_prev = ["sucheng", "boshiamy", "cangjie", "bopomofo"]
                 for exp in expected_prev:
-                    page.click(".decomp-wheel-prev")
+                    page.hover("#cangjieHint")
+                    page.mouse.wheel(0, -40)
                     time.sleep(0.45)
                     center = page.evaluate("""() => {
                         const c = document.querySelector(".decomp-wheel-card.is-center");
                         return c ? { method: c.dataset.method, transform: c.style.transform } : null;
                     }""")
                     self.assertIsNotNone(center, "滾輪應有置中卡片")
-                    self.assertEqual(center["method"], exp, f"點擊 prev 應切換至 {exp}")
+                    self.assertEqual(center["method"], exp, f"向上捲應切換至 {exp}")
                     self.assertIn("translateX(0px)", center["transform"], f"卡片 {exp} 應精確置中對齊（translateX(0px)），不應卡在半路")
 
                 # ====================================================
