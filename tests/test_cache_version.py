@@ -22,6 +22,11 @@ from stamp_version import code_files, stamp  # noqa: E402
 class CachingHandler(SimpleHTTPRequestHandler):
     """模擬會讓瀏覽器快取 10 分鐘的主機。"""
 
+    def do_GET(self):
+        # 修改時間只精確到秒，測試在同一秒內改檔會被誤判為沒變，所以不回 304
+        del self.headers["If-Modified-Since"]
+        super().do_GET()
+
     def end_headers(self):
         self.send_header("Cache-Control", "max-age=600")
         super().end_headers()

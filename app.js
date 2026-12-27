@@ -861,7 +861,7 @@ function syncInputState() {
     inp.disabled = !active;
   } else if (isChat) {
     inp.placeholder = active
-      ? (lifeActive ? "輸入訊息…（打滿按 Enter 送出）" : "等對方回覆…")
+      ? (lifeActive ? (PHONE_QUERY.matches ? "輸入訊息…（打對整句自動送出）" : "輸入訊息…（打滿按 Enter 送出）") : "等對方回覆…")
       : "（已完成）";
     // 等對方回覆時不停用輸入框：停用會讓手機鍵盤收起，改由 isInputLocked() 擋下輸入
     inp.disabled = false;
@@ -939,6 +939,7 @@ function createPracticeInput() {
         Array.from(state.inputs[li] || "").length < Array.from(state.lines[li] || "").length) {
       collapseTypedInput(li, inp);
     }
+    scheduleAutoSubmit();
     focusCurrent();
   });
   inp.addEventListener("input", (e) => {
@@ -982,6 +983,7 @@ function createPracticeInput() {
     onCommitted(li);
     paint();
     maybeFinish();
+    scheduleAutoSubmit();
   });
   inp.addEventListener("keydown", (e) => {
     if (!state) return;
@@ -1765,6 +1767,13 @@ function collapseTypedInput(li, inp) {
     }
   }
   if (cut <= prefixLen) return false;
+  collapseInputTo(li, inp, cut);
+  return true;
+}
+
+// 把前 cut 個字從輸入框收起（仍保留在 state.inputs）
+function collapseInputTo(li, inp, cut) {
+  const full = Array.from(state.inputs[li] || "");
   if (!state.inputPrefix) state.inputPrefix = {};
   state.inputPrefix[li] = full.slice(0, cut).join("");
   inp.value = full.slice(cut).join("");
@@ -1772,7 +1781,34 @@ function collapseTypedInput(li, inp) {
   clearKeyError(onKeyboard, state);
   setHintDefault();
   paint();
-  return true;
+}
+
+// 手機不會按 Enter：選字完成且全對時自動收起輸入框；聊天模式則在整句打對時自動送出。
+// 延後執行是為了等輸入法處理完這次選字，不在它的事件途中改動輸入框。
+let autoSubmitTimer = null;
+function scheduleAutoSubmit() {
+  if (!PHONE_QUERY.matches) return;
+  clearTimeout(autoSubmitTimer);
+  autoSubmitTimer = setTimeout(autoSubmitTyped, 50);
+}
+
+function autoSubmitTyped() {
+  if (isInputLocked() || state.composing) return;
+  const li = state.lineIdx;
+  const inp = state.currentInputEl;
+  const full = Array.from(state.inputs[li] || "");
+  const target = Array.from(state.lines[li] || "");
+  if (!inp || !inp.value || full.length > target.length) return;
+  if (!full.every((ch, i) => norm(ch) === norm(target[i]))) return;
+  if (state.modeKey === "life_situations") {
+    if (full.length === target.length) lifeUserSent();
+    return;
+  }
+  // 英文與數字等整個詞打完再收起，避免每按一個字母就清掉
+  const last = full[full.length - 1];
+  const next = target[full.length];
+  if (/[a-zA-Z0-9]/.test(last) && next && /[a-zA-Z0-9'’.-]/.test(next)) return;
+  collapseInputTo(li, inp, full.length);
 }
 
 function displayFor(li) {
