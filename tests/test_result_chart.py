@@ -79,6 +79,14 @@ class ResultChart(unittest.TestCase):
             self.assertAlmostEqual(p["average"], 75, delta=1)
         self.assert_ends_at_result(page, series)
 
+    def test_quick_first_commit_does_not_make_average_start_too_high(self):
+        page = self.open()
+        self.play_custom(page, [("今天", 300)] + [(c, 900) for c in "天氣真的很好我們一起出去走走然後再去吃一頓好吃的晚餐"])
+        series = page.evaluate(SERIES_JS)
+        average = [p["average"] for p in series["points"]]
+        self.assertLess(max(average), average[-1] * 1.3)
+        self.assert_ends_at_result(page, series)
+
     def test_real_slowdown_shows_without_jumping(self):
         page = self.open()
         self.play_custom(page, [(c, 500) for c in "今天天氣真的很好我們一起出去走走"]
