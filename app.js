@@ -6,34 +6,34 @@ import {
   LS_CUSTOM_TEXT, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
   CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, PUNCT_MAP, ROUND_TARGET, MODES,
   LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
-} from "./js/constants.js?v=5a521f387d";
+} from "./js/constants.js?v=3c4a608bf5";
 
 import {
   loadJSON, saveJSON, loadBest, loadHist, openIndexedDB, loadTableFromIDB, saveTableToIDB,
   fetchOrLoadCached, removeTablesFromIDB, loadBoshiamyFromIDB, saveBoshiamyToIDB,
   IDB_KEY_BOSHIAMY, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_OLD_KEYS
-} from "./js/storage.js?v=5a521f387d";
+} from "./js/storage.js?v=3c4a608bf5";
 
-import { parseCinTable } from "./js/cin-parser.js?v=5a521f387d";
-import { zhuyinAt } from "./js/zhuyin.js?v=5a521f387d";
-import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js?v=5a521f387d";
+import { parseCinTable } from "./js/cin-parser.js?v=3c4a608bf5";
+import { zhuyinAt } from "./js/zhuyin.js?v=3c4a608bf5";
+import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js?v=3c4a608bf5";
 import {
   renderResultChart, setupChartInteractions, setLastResultTelemetry, getLastResultTelemetry
-} from "./js/chart.js?v=5a521f387d";
+} from "./js/chart.js?v=3c4a608bf5";
 
 import {
   buildOnKeyboard, flashKeyElement, clearKeyError, findOnKbKey, setExpectedKey,
   getCurrentExpectedKey, clearCurrentExpectedKey
-} from "./js/keyboard.js?v=5a521f387d";
+} from "./js/keyboard.js?v=3c4a608bf5";
 
 import {
   DECOMP_METHODS, DECOMP_RING_STEP, DECOMP_RING_RADIUS, lookupCangjieForChar,
   radicalsForCode, suchengCodeForChar, decompositionFor, decompositionCardHTML, methodLabel, methodIndex,
   getDecompWheel, clearDecompWheel, setDecompWheelTarget, buildDecompWheel,
   updateDecompWheelCardText, setDecompWheelChar, bindDecompWheelEvents
-} from "./js/decomp-wheel.js?v=5a521f387d";
+} from "./js/decomp-wheel.js?v=3c4a608bf5";
 
-import { parseChatMessages, buildChatState } from "./js/chat-mode.js?v=5a521f387d";
+import { parseChatMessages, buildChatState } from "./js/chat-mode.js?v=3c4a608bf5";
 
 // ---- DOM 選擇器與快取節點 ----
 const $ = (s) => document.querySelector(s);
