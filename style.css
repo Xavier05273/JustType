@@ -1514,14 +1514,14 @@ html[data-theme="light"] .tooltip-decomp {
 }
 /* 矮到連兩行控制列都放不下時（手機鍵盤開啟、或橫向），先讓出空間給題目 */
 @media (max-width:680px),(max-height:500px){
-  body.is-short #practiceView .practice-opts{display:none}
+  body.is-short #practiceView .practice-opts:not(:focus-within){display:none}
   body.is-short #practiceView .practice-head .btn{min-height:36px}
   body.is-short #practiceView .cangjie-bar{margin-bottom:4px}
 }
 /* 橫向又開著鍵盤：只剩題目、輸入框與一列按鈕 */
 @media (max-width:680px),(max-height:500px){
   body.is-tiny #practiceView{padding-top:4px;padding-bottom:4px}
-  body.is-tiny #practiceView .cangjie-bar,body.is-tiny #practiceView .progress-track{display:none}
+  body.is-tiny #practiceView .cangjie-bar:not(:focus-within),body.is-tiny #practiceView .progress-track{display:none}
   body.is-tiny #practiceView .chat-header{display:none}
   body.is-tiny #practiceView .chat-target{min-height:60px}
 }
