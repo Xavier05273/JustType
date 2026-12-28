@@ -698,7 +698,7 @@ function showPractice() {
   }
 }
 
-// 忘記切換輸入法時打進來的英文：只看「目標不是英文」的位置，題目本身的英文（例如「VIP卡」）不算
+// 忘記切換輸入法時打進來的英文：只看「目標不是英文」的位置，題目本身的英文（例如「Wi-Fi」）不算
 function straySpans(typed, target, offset) {
   const isLetter = (ch) => ch !== undefined && /[a-zA-Z]/.test(ch);
   const spans = [];
