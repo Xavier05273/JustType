@@ -24,7 +24,7 @@
       },
       {
         "id": "cw_005",
-        "text": "沐浴",
+        "text": "洗澡",
         "category": "daily"
       },
       {
@@ -34,7 +34,7 @@
       },
       {
         "id": "cw_007",
-        "text": "返家",
+        "text": "回家",
         "category": "daily"
       },
       {
@@ -54,12 +54,12 @@
       },
       {
         "id": "cw_011",
-        "text": "平常日",
+        "text": "平日",
         "category": "daily"
       },
       {
         "id": "cw_012",
-        "text": "周末",
+        "text": "週末",
         "category": "daily"
       },
       {
@@ -79,12 +79,12 @@
       },
       {
         "id": "cw_016",
-        "text": "繁忙",
+        "text": "忙碌",
         "category": "daily"
       },
       {
         "id": "cw_017",
-        "text": "空閒",
+        "text": "有空",
         "category": "daily"
       },
       {
@@ -209,12 +209,12 @@
       },
       {
         "id": "cw_042",
-        "text": "教師",
+        "text": "老師",
         "category": "education"
       },
       {
         "id": "cw_043",
-        "text": "學員",
+        "text": "學生",
         "category": "education"
       },
       {
@@ -249,12 +249,12 @@
       },
       {
         "id": "cw_050",
-        "text": "記事簿",
+        "text": "筆記本",
         "category": "education"
       },
       {
         "id": "cw_051",
-        "text": "家門",
+        "text": "家人",
         "category": "family"
       },
       {
@@ -314,12 +314,12 @@
       },
       {
         "id": "cw_063",
-        "text": "集會",
+        "text": "開會",
         "category": "work"
       },
       {
         "id": "cw_064",
-        "text": "彙報",
+        "text": "報告",
         "category": "work"
       },
       {
@@ -334,12 +334,12 @@
       },
       {
         "id": "cw_067",
-        "text": "上司",
+        "text": "主管",
         "category": "work"
       },
       {
         "id": "cw_068",
-        "text": "報酬",
+        "text": "薪水",
         "category": "work"
       },
       {
@@ -374,12 +374,12 @@
       },
       {
         "id": "cw_075",
-        "text": "晴空",
+        "text": "晴天",
         "category": "nature"
       },
       {
         "id": "cw_076",
-        "text": "陰雨",
+        "text": "陰天",
         "category": "nature"
       },
       {
@@ -424,7 +424,7 @@
       },
       {
         "id": "cw_085",
-        "text": "霓虹",
+        "text": "彩虹",
         "category": "nature"
       },
       {
@@ -439,12 +439,12 @@
       },
       {
         "id": "cw_088",
-        "text": "旭日",
+        "text": "日出",
         "category": "nature"
       },
       {
         "id": "cw_089",
-        "text": "峻嶺",
+        "text": "高山",
         "category": "nature"
       },
       {
@@ -454,7 +454,7 @@
       },
       {
         "id": "cw_091",
-        "text": "汪洋",
+        "text": "大海",
         "category": "nature"
       },
       {
@@ -469,7 +469,7 @@
       },
       {
         "id": "cw_094",
-        "text": "密林",
+        "text": "森林",
         "category": "nature"
       },
       {
@@ -614,7 +614,7 @@
       },
       {
         "id": "cw_123",
-        "text": "龍蝦尾",
+        "text": "龍蝦",
         "category": "food"
       },
       {
@@ -709,7 +709,7 @@
       },
       {
         "id": "cw_142",
-        "text": "價目表",
+        "text": "菜單",
         "category": "food"
       },
       {
@@ -739,7 +739,7 @@
       },
       {
         "id": "cw_148",
-        "text": "佐料",
+        "text": "調味料",
         "category": "food"
       },
       {
@@ -809,17 +809,17 @@
       },
       {
         "id": "cw_162",
-        "text": "鐵路",
+        "text": "火車",
         "category": "transportation"
       },
       {
         "id": "cw_163",
-        "text": "高速鐵路",
+        "text": "高鐵",
         "category": "transportation"
       },
       {
         "id": "cw_164",
-        "text": "航空",
+        "text": "飛機",
         "category": "transportation"
       },
       {
@@ -834,7 +834,7 @@
       },
       {
         "id": "cw_167",
-        "text": "摩托車",
+        "text": "機車",
         "category": "transportation"
       },
       {
@@ -859,7 +859,7 @@
       },
       {
         "id": "cw_172",
-        "text": "藥房",
+        "text": "藥局",
         "category": "health"
       },
       {
@@ -874,7 +874,7 @@
       },
       {
         "id": "cw_175",
-        "text": "患者",
+        "text": "病人",
         "category": "health"
       },
       {
@@ -889,12 +889,12 @@
       },
       {
         "id": "cw_178",
-        "text": "頭疼",
+        "text": "頭痛",
         "category": "health"
       },
       {
         "id": "cw_179",
-        "text": "腹痛",
+        "text": "肚子痛",
         "category": "health"
       },
       {
@@ -1204,7 +1204,7 @@
       },
       {
         "id": "cw_241",
-        "text": "座椅",
+        "text": "椅子",
         "category": "home"
       },
       {
@@ -1229,12 +1229,12 @@
       },
       {
         "id": "cw_246",
-        "text": "電冰箱",
+        "text": "冰箱",
         "category": "home"
       },
       {
         "id": "cw_247",
-        "text": "電視機",
+        "text": "電視",
         "category": "home"
       },
       {
@@ -1244,17 +1244,17 @@
       },
       {
         "id": "cw_249",
-        "text": "扇子",
+        "text": "電風扇",
         "category": "home"
       },
       {
         "id": "cw_250",
-        "text": "清掃",
+        "text": "打掃",
         "category": "home"
       },
       {
         "id": "cw_251",
-        "text": "洗衣",
+        "text": "洗衣服",
         "category": "home"
       },
       {
@@ -1274,12 +1274,12 @@
       },
       {
         "id": "cw_255",
-        "text": "拖地板",
+        "text": "拖地",
         "category": "home"
       },
       {
         "id": "cw_256",
-        "text": "掃除",
+        "text": "大掃除",
         "category": "home"
       },
       {
@@ -1304,7 +1304,7 @@
       },
       {
         "id": "cw_261",
-        "text": "分類回收",
+        "text": "資源回收",
         "category": "home"
       },
       {
@@ -1324,7 +1324,7 @@
       },
       {
         "id": "cw_265",
-        "text": "煎炸",
+        "text": "炒菜",
         "category": "home"
       },
       {
@@ -1354,7 +1354,7 @@
       },
       {
         "id": "cw_271",
-        "text": "踢球",
+        "text": "足球",
         "category": "sports"
       },
       {
@@ -1364,12 +1364,12 @@
       },
       {
         "id": "cw_273",
-        "text": "網球賽",
+        "text": "網球",
         "category": "sports"
       },
       {
         "id": "cw_274",
-        "text": "乒乓球",
+        "text": "桌球",
         "category": "sports"
       },
       {
@@ -1429,7 +1429,7 @@
       },
       {
         "id": "cw_286",
-        "text": "遠足",
+        "text": "郊遊",
         "category": "hobbies"
       },
       {
@@ -1449,7 +1449,7 @@
       },
       {
         "id": "cw_290",
-        "text": "歡喜",
+        "text": "開心",
         "category": "emotions"
       },
       {
@@ -1459,7 +1459,7 @@
       },
       {
         "id": "cw_292",
-        "text": "惱怒",
+        "text": "生氣",
         "category": "emotions"
       },
       {
@@ -1469,7 +1469,7 @@
       },
       {
         "id": "cw_294",
-        "text": "詫異",
+        "text": "驚訝",
         "category": "emotions"
       },
       {
@@ -1484,7 +1484,7 @@
       },
       {
         "id": "cw_297",
-        "text": "乏味",
+        "text": "無聊",
         "category": "emotions"
       },
       {
@@ -1499,7 +1499,7 @@
       },
       {
         "id": "cw_300",
-        "text": "俊美",
+        "text": "帥氣",
         "category": "adjectives"
       },
       {
@@ -1524,7 +1524,7 @@
       },
       {
         "id": "cw_305",
-        "text": "仁厚",
+        "text": "善良",
         "category": "adjectives"
       },
       {
@@ -1549,12 +1549,12 @@
       },
       {
         "id": "cw_310",
-        "text": "要緊",
+        "text": "重要",
         "category": "adjectives"
       },
       {
         "id": "cw_311",
-        "text": "簡易",
+        "text": "簡單",
         "category": "adjectives"
       },
       {
@@ -1569,7 +1569,7 @@
       },
       {
         "id": "cw_314",
-        "text": "繁複",
+        "text": "複雜",
         "category": "adjectives"
       },
       {
@@ -1584,7 +1584,7 @@
       },
       {
         "id": "cw_317",
-        "text": "顯著",
+        "text": "明顯",
         "category": "adjectives"
       },
       {
@@ -1599,7 +1599,7 @@
       },
       {
         "id": "cw_320",
-        "text": "步行",
+        "text": "走路",
         "category": "verbs"
       },
       {
@@ -1609,12 +1609,12 @@
       },
       {
         "id": "cw_322",
-        "text": "就座",
+        "text": "坐下",
         "category": "verbs"
       },
       {
         "id": "cw_323",
-        "text": "佇立",
+        "text": "站著",
         "category": "verbs"
       },
       {
@@ -1624,7 +1624,7 @@
       },
       {
         "id": "cw_325",
-        "text": "就寢",
+        "text": "睡覺",
         "category": "verbs"
       },
       {
@@ -1634,7 +1634,7 @@
       },
       {
         "id": "cw_327",
-        "text": "飲水",
+        "text": "喝水",
         "category": "verbs"
       },
       {
@@ -1644,7 +1644,7 @@
       },
       {
         "id": "cw_329",
-        "text": "啟程",
+        "text": "出發",
         "category": "verbs"
       },
       {
@@ -1669,12 +1669,12 @@
       },
       {
         "id": "cw_334",
-        "text": "精進",
+        "text": "進步",
         "category": "verbs"
       },
       {
         "id": "cw_335",
-        "text": "得勝",
+        "text": "獲勝",
         "category": "verbs"
       },
       {
@@ -1684,7 +1684,7 @@
       },
       {
         "id": "cw_337",
-        "text": "試探",
+        "text": "嘗試",
         "category": "verbs"
       },
       {
@@ -1779,12 +1779,12 @@
       },
       {
         "id": "cw_356",
-        "text": "綠地",
+        "text": "公園",
         "category": "places"
       },
       {
         "id": "cw_357",
-        "text": "金融機構",
+        "text": "銀行",
         "category": "places"
       },
       {
@@ -1809,7 +1809,7 @@
       },
       {
         "id": "cw_362",
-        "text": "司法機關",
+        "text": "法院",
         "category": "places"
       },
       {
@@ -1819,7 +1819,7 @@
       },
       {
         "id": "cw_364",
-        "text": "車站大樓",
+        "text": "火車站",
         "category": "places"
       },
       {
@@ -1944,7 +1944,7 @@
       },
       {
         "id": "cw_389",
-        "text": "萬事順遂",
+        "text": "萬事如意",
         "category": "greetings"
       },
       {
@@ -1969,7 +1969,7 @@
       },
       {
         "id": "cw_394",
-        "text": "事事順遂",
+        "text": "一切順利",
         "category": "greetings"
       },
       {
@@ -2004,17 +2004,17 @@
       },
       {
         "id": "cw_401",
-        "text": "牛仔長褲",
+        "text": "牛仔褲",
         "category": "clothing"
       },
       {
         "id": "cw_402",
-        "text": "沙灘褲",
+        "text": "海灘褲",
         "category": "clothing"
       },
       {
         "id": "cw_403",
-        "text": "長洋裝",
+        "text": "洋裝",
         "category": "clothing"
       },
       {
@@ -2024,7 +2024,7 @@
       },
       {
         "id": "cw_405",
-        "text": "腳踏墊",
+        "text": "襪子",
         "category": "clothing"
       },
       {
@@ -2059,7 +2059,7 @@
       },
       {
         "id": "cw_412",
-        "text": "棉手套",
+        "text": "手套",
         "category": "clothing"
       },
       {
@@ -2124,7 +2124,7 @@
       },
       {
         "id": "cw_425",
-        "text": "超級市場",
+        "text": "大賣場",
         "category": "shopping"
       },
       {
@@ -2134,7 +2134,7 @@
       },
       {
         "id": "cw_427",
-        "text": "付帳",
+        "text": "結帳",
         "category": "shopping"
       },
       {
@@ -2149,7 +2149,7 @@
       },
       {
         "id": "cw_430",
-        "text": "減價",
+        "text": "打折",
         "category": "shopping"
       },
       {
@@ -2164,7 +2164,7 @@
       },
       {
         "id": "cw_433",
-        "text": "提袋",
+        "text": "購物袋",
         "category": "shopping"
       },
       {
@@ -2184,7 +2184,7 @@
       },
       {
         "id": "cw_437",
-        "text": "證明",
+        "text": "發票",
         "category": "shopping"
       },
       {
@@ -2194,7 +2194,7 @@
       },
       {
         "id": "cw_439",
-        "text": "現鈔",
+        "text": "現金",
         "category": "shopping"
       },
       {
@@ -2204,12 +2204,12 @@
       },
       {
         "id": "cw_441",
-        "text": "退回",
+        "text": "退貨",
         "category": "shopping"
       },
       {
         "id": "cw_442",
-        "text": "交換",
+        "text": "換貨",
         "category": "shopping"
       },
       {
@@ -2219,7 +2219,7 @@
       },
       {
         "id": "cw_444",
-        "text": "推廣",
+        "text": "促銷",
         "category": "shopping"
       },
       {
@@ -2234,12 +2234,12 @@
       },
       {
         "id": "cw_447",
-        "text": "走道",
+        "text": "人行道",
         "category": "transport"
       },
       {
         "id": "cw_448",
-        "text": "交叉口",
+        "text": "十字路口",
         "category": "transport"
       },
       {
@@ -2254,7 +2254,7 @@
       },
       {
         "id": "cw_451",
-        "text": "駕駛執照",
+        "text": "駕照",
         "category": "transport"
       },
       {
@@ -2274,7 +2274,7 @@
       },
       {
         "id": "cw_455",
-        "text": "轉向",
+        "text": "轉彎",
         "category": "transport"
       },
       {
@@ -2284,17 +2284,17 @@
       },
       {
         "id": "cw_457",
-        "text": "後退",
+        "text": "倒車",
         "category": "transport"
       },
       {
         "id": "cw_458",
-        "text": "停放",
+        "text": "停車",
         "category": "transport"
       },
       {
         "id": "cw_459",
-        "text": "交通壅塞",
+        "text": "塞車",
         "category": "transport"
       },
       {
@@ -2359,7 +2359,7 @@
       },
       {
         "id": "cw_472",
-        "text": "請就座",
+        "text": "請坐",
         "category": "greeting"
       },
       {
@@ -2384,7 +2384,7 @@
       },
       {
         "id": "cw_477",
-        "text": "告辭",
+        "text": "先走了",
         "category": "courtesy"
       },
       {
@@ -2404,12 +2404,12 @@
       },
       {
         "id": "cw_481",
-        "text": "請益",
+        "text": "請問",
         "category": "courtesy"
       },
       {
         "id": "cw_482",
-        "text": "賜教",
+        "text": "請多指教",
         "category": "courtesy"
       },
       {
@@ -2419,7 +2419,7 @@
       },
       {
         "id": "cw_484",
-        "text": "珍重",
+        "text": "保重",
         "category": "courtesy"
       },
       {
@@ -2464,7 +2464,7 @@
       },
       {
         "id": "cw_493",
-        "text": "自然",
+        "text": "當然",
         "category": "daily"
       },
       {
