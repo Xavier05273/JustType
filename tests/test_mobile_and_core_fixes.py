@@ -75,6 +75,27 @@ class MobileAndCoreFixes(unittest.TestCase):
                     self.assertTrue(page.evaluate(VISIBLE_JS), f"第 {n + 1} 字看不到")
                     page.keyboard.insert_text(page.locator(".char.current").text_content())
 
+    def test_settle_count_can_be_edited_with_phone_keyboard_open(self):
+        for keyboard_height in (330, 220):
+            with self.subTest(keyboard_height=keyboard_height):
+                page = self.open(**PHONE)
+                page.evaluate("() => startRound('sentences')")
+                field = page.locator("#settleCountInput")
+                field.tap()
+                page.set_viewport_size({"width": 390, "height": keyboard_height})
+                page.wait_for_timeout(300)
+                self.assertEqual(page.evaluate("() => document.activeElement.id"), "settleCountInput")
+                self.assertTrue(page.evaluate("""() => {
+                  const r = document.querySelector('#settleCountInput').getBoundingClientRect();
+                  return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+                }"""), "數字欄看不到")
+                page.keyboard.press("Backspace")
+                page.keyboard.type("8")
+                # 開始打字後設定列照舊收起，留空間給題目
+                page.locator("#inputBox input").focus()
+                self.assertFalse(field.is_visible())
+                self.assertEqual(field.input_value(), "8")
+
     def test_target_collapsed_on_phone_without_keyboard_or_key_hint(self):
         for hint in (False, True):
             with self.subTest(hint=hint):
