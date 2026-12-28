@@ -1,6 +1,6 @@
 // js/decomp-wheel.js — 拆字與鍵位提示（注音 / 倉頡 / 嘸蝦米 / 速成）3D 橫向反向環滾輪模組
 
-import { CANGJIE_RADICAL, BOPOMOFO_TO_KEY, PUNCT_KEY_MAP } from "./constants.js?v=d10df5d1f8";
+import { CANGJIE_RADICAL, BOPOMOFO_TO_KEY, PUNCT_KEY_MAP } from "./constants.js?v=0f993d2bf8";
 
 export const DECOMP_METHODS = [
   { key: "bopomofo", label: "注音", dataKey: "zhuyin" },
