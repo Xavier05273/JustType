@@ -6,7 +6,7 @@ import {
   BOPOMOFO_TO_KEY,
   PUNCT_KEY_MAP,
   CODE_TO_KEY,
-} from "./constants.js?v=8eaf0db7b5";
+} from "./constants.js?v=97c2fdc12f";
 
 let currentExpectedKey = null;
 const flashTimeoutIds = {};
