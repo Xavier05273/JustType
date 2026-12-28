@@ -93,12 +93,24 @@ export function computeSpeedSeries(stats) {
   return { totalSec, points: softenAverage(points), spans };
 }
 
-/** 和左右各幾個取樣點平均，去掉開頭的小折角；越靠兩端範圍越小，起點和終點不變 */
+/**
+ * 平均速度剛開始字還很少，會有尖角：每一點和前後約 1.5 秒加權平均。
+ * 越靠近終點範圍越小，所以終點不變，仍等於結算速度。
+ */
 function softenAverage(points) {
+  const lastIdx = points.length - 1;
+  const secPerPoint = (points[lastIdx].t - points[0].t) / lastIdx;
+  const maxRadius = Math.max(4, Math.min(Math.floor(points.length / 8), Math.ceil(1.5 / secPerPoint)));
   return points.map((p, i) => {
-    const radius = Math.min(4, i, points.length - 1 - i);
-    const near = points.slice(i - radius, i + radius + 1);
-    return { ...p, average: near.reduce((sum, q) => sum + q.average, 0) / near.length };
+    const radius = Math.min(maxRadius, lastIdx - i);
+    let sum = 0;
+    let weights = 0;
+    for (let j = Math.max(0, i - radius); j <= i + radius; j++) {
+      const weight = radius + 1 - Math.abs(j - i);
+      sum += points[j].average * weight;
+      weights += weight;
+    }
+    return { ...p, average: sum / weights };
   });
 }
 
