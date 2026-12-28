@@ -199,8 +199,8 @@ export function hesitationRatio(s) {
   return s.ratios.length >= MIN_TIMED ? Math.min(MAX_RATIO, median(s.ratios)) : null;
 }
 
-/** 回傳依指定視角排序的弱點字（最弱在前）。 */
-export function rankWeakness(data, view, now, limit = 10) {
+/** 回傳所有上榜的字，依指定視角排序（最弱在前）。 */
+export function rankWeakness(data, view, now) {
   const rows = [];
   for (const [char, s] of Object.entries(data.chars)) {
     if (s.attempts < MIN_ATTEMPTS) continue;
@@ -218,7 +218,7 @@ export function rankWeakness(data, view, now, limit = 10) {
       rows.push({ char, attempts: s.attempts, errors: s.errors, ratio, slow, value: { score, error, slow: ratio }[view] });
     }
   }
-  return rows.sort((a, b) => b.value - a.value || b.attempts - a.attempts).slice(0, limit);
+  return rows.sort((a, b) => b.value - a.value || b.attempts - a.attempts);
 }
 
 // ---- 備份匯入 ----

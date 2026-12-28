@@ -242,21 +242,64 @@ class Weakness(unittest.TestCase):
                 page.click("#closeStatsBtn")
                 page.evaluate(self.SAMPLE)
                 page.click("#statsBtn")
-                page.wait_for_selector(".weakness-char")
+                page.wait_for_selector("#weaknessList .weakness-char")
                 self.assertEqual(page.locator(".weakness-char").count(), 10)
                 self.assertTrue(page.evaluate("""() => {
                   const m = document.querySelector('.stats-modal');
-                  const tops = new Set([...document.querySelectorAll('.weakness-tab')].map((t) => t.getBoundingClientRect().top));
+                  const tops = new Set([...document.querySelectorAll('.stats-modal .weakness-tab')].map((t) => t.getBoundingClientRect().top));
                   return m.scrollWidth <= m.clientWidth && tops.size === 1;
                 }"""), "分頁要排在同一列且不超出視窗")
-                page.click('.weakness-tab[data-view="slow"]')
-                self.assertEqual(page.locator('.weakness-tab[aria-pressed="true"]').inner_text(), "最容易卡")
+                page.click('.stats-modal .weakness-tab[data-view="slow"]')
+                self.assertEqual(page.locator('.stats-modal .weakness-tab[aria-pressed="true"]').inner_text(), "最容易卡")
                 chars = "".join(page.locator(".weakness-char").all_inner_texts())
                 self.assertEqual(sorted(chars), sorted("龜體鹽權觀"))
                 page.click("#practiceWeaknessBtn")
                 self.assertEqual(page.evaluate("() => [getState().modeKey, getState().lines[0]]"), ["bottlenecks", chars * 3])
                 self.assertFalse(page.locator("#statsOverlay").is_visible())
                 self.assertEqual(page.evaluate("() => document.activeElement.tagName"), "INPUT")
+
+    def test_more_opens_full_page_with_every_ranked_char(self):
+        for options in (PHONE, {**PHONE, "viewport": {"width": 320, "height": 568}}, {}):
+            with self.subTest(options=options):
+                page = self.open(**options)
+                # 3000 個字全部上榜；其中 5 個字不慢，切到「最容易卡」會少 5 個
+                page.evaluate("""() => save({ baselines: {}, chars: Object.fromEntries(Array.from({ length: 3000 }, (_, i) => [
+                  String.fromCodePoint(0x4e00 + i), char({ attempts: 20, errors: 9, weighted: 2 + i / 1000, lastErrorAt: Date.now(),
+                    ratios: i < 5 ? [1, 1, 1] : [2, 2, 2], lastSlowAt: Date.now() })])) })""")
+                page.click("#statsBtn")
+                page.wait_for_selector("#weaknessList .weakness-char")
+                top = page.locator("#weaknessList .weakness-char").all_inner_texts()
+                self.assertEqual((len(top), page.inner_text("#moreWeaknessBtn")), (10, "更多（共 3000 個）"))
+                ms = page.evaluate("""() => new Promise((done) => {
+                  const start = performance.now();
+                  document.querySelector('#moreWeaknessBtn').click();
+                  requestAnimationFrame(() => setTimeout(() => done(performance.now() - start)));
+                })""")
+                self.assertLess(ms, 1500)
+                rows = page.locator("#weaknessFullList .weakness-char")
+                self.assertEqual(rows.count(), 3000)
+                self.assertTrue(page.evaluate("""() => {
+                  const p = document.querySelector('#weaknessPage');
+                  const r = p.getBoundingClientRect();
+                  const tops = new Set([...p.querySelectorAll('.weakness-tab')].map((t) => t.getBoundingClientRect().top));
+                  return r.width === innerWidth && r.height === innerHeight && p.scrollWidth <= p.clientWidth && tops.size === 1;
+                }"""), "要蓋滿畫面，返回鍵和分頁排在同一列")
+                page.evaluate("() => { document.querySelector('#weaknessPage').scrollTop = 20000; }")
+                page.wait_for_timeout(200)
+                back = page.locator("#closeWeaknessPageBtn").bounding_box()
+                self.assertTrue(back["x"] < 20 and 0 <= back["y"] < 20, "捲動後返回鍵仍在左上角")
+                page.click('#weaknessPage [data-view="slow"]')
+                self.assertEqual(rows.count(), 2995)
+                self.assertEqual(page.evaluate("() => document.querySelector('#weaknessPage').scrollTop"), 0)
+                page.click('#weaknessPage [data-view="score"]')
+                page.click("#closeWeaknessPageBtn")
+                self.assertFalse(page.locator("#weaknessPage").is_visible())
+                self.assertTrue(page.locator("#statsOverlay").is_visible())
+                page.click("#moreWeaknessBtn")
+                page.keyboard.press("Escape")
+                self.assertTrue(page.locator("#statsOverlay").is_visible(), "Esc 只退一層")
+                page.click("#practiceWeaknessBtn")
+                self.assertEqual(page.evaluate("() => getState().lines[0]"), "".join(top) * 3)
 
     def test_backup_round_trip_and_reset(self):
         page = self.open()
