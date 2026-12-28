@@ -185,6 +185,44 @@ class MobileAndCoreFixes(unittest.TestCase):
         cdp.send("Input.insertText", {"text": text})
         page.wait_for_timeout(120)
 
+    def test_phone_unfinished_spelling_of_several_characters_is_not_judged(self):
+        # 手機輸入法會連續拼好幾個字，音節之間還會插入空格
+        judged = "() => [...document.querySelectorAll('.char')].map((c) => c.classList.contains('correct') ? 'o' : c.classList.contains('error') ? 'x' : c.classList.contains('current') ? '^' : '-').join('')"
+        steps = [
+            ("ㄐㄧㄣ", "^-----"),
+            ("ㄐㄧㄣ ", "^-----"),
+            ("ㄐㄧㄣ ㄊㄧㄢ", "^-----"),
+            ("ㄐㄧㄣ ㄊㄧㄢ ㄊㄧㄢ ㄑㄧˋ", "^-----"),
+            ("ㄐㄧㄣˉㄊㄧㄢˉㄊ", "^-----"),
+            ("今天ㄊㄧㄢ ㄑㄧˋ ㄏ", "oo^---"),
+            ("今天 ㄊㄧㄢ ㄑㄧˋ", "oo^---"),
+            ("jin tian tian", "^-----"),
+            ("jin\u2006tian\u2006qi", "^-----"),
+            ("今天tian qi", "oo^---"),
+        ]
+        page = self.open(**PHONE)
+        self.start_custom(page, "今天天氣很好")
+        cdp = page.context.new_cdp_session(page)
+        for text, expected in steps:
+            with self.subTest(text=text):
+                cdp.send("Input.imeSetComposition", {"text": text, "selectionStart": len(text), "selectionEnd": len(text)})
+                self.assertEqual(page.evaluate(judged), expected)
+                self.assertTrue(page.evaluate("() => getState().charLogs.every((l) => !l.error)"))
+        cdp.send("Input.insertText", {"text": "今天天氣很好"})
+        page.wait_for_timeout(120)
+        self.assertEqual(page.evaluate("() => { const s = getState(); return [s.finished, s.totalCorrect]; }"), [True, 6])
+
+    def test_spelling_after_text_that_ends_with_a_space(self):
+        page = self.open()
+        self.start_custom(page, "用 VIP 卡片")
+        page.keyboard.insert_text("用 VIP ")
+        cdp = page.context.new_cdp_session(page)
+        for text in ("ㄎ", "ㄎㄚˇ ㄆㄧㄢˋ", "ka", "ka pian"):
+            with self.subTest(text=text):
+                cdp.send("Input.imeSetComposition", {"text": text, "selectionStart": len(text), "selectionEnd": len(text)})
+                self.assertEqual(page.locator(".char.correct").count(), 6)
+                self.assertEqual(page.locator(".char.error").count(), 0)
+
     def test_phone_clears_correct_text_without_enter(self):
         value = "#inputBox input"
         page = self.open(**PHONE)

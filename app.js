@@ -775,6 +775,8 @@ function startRound(modeKey) {
     composing: false,
     composingText: "",
     composingRawText: "",
+    imePreedit: "",
+    nextImePreedit: "",
     composingKeys: [],
     composingKeysBase: 0,
     compositionStartAt: null,
@@ -877,6 +879,8 @@ function createPracticeInput() {
     state.selectionInteractionDuration = 0;
     state.composingText = "";
     state.composingRawText = "";
+    state.imePreedit = "";
+    state.nextImePreedit = "";
     state.composingKeys = [];
     state.composingKeysBase = 0;
     state.frozenCangjieHint = cangjieHint ? cangjieHint.innerHTML : null;
@@ -889,6 +893,8 @@ function createPracticeInput() {
     ensureTimerStarted();
     state.composingRawText = e.data || state.composingRawText;
     state.composingText = e.data || state.composingText;
+    // 此時輸入框還是上一步的內容，等 input 事件更新後才套用
+    state.nextImePreedit = e.data || "";
     onCommitted(li);
     paint();
   });
@@ -912,6 +918,8 @@ function createPracticeInput() {
     state.compositionStartAt = null;
     state.composingText = "";
     state.composingRawText = "";
+    state.imePreedit = "";
+    state.nextImePreedit = "";
     state.composingKeys = [];
     state.composingKeysBase = 0;
     state.frozenCangjieHint = null;
@@ -949,12 +957,13 @@ function createPracticeInput() {
     if (state) state.lastInputVal = e.target.value;
 
     if (state.composing) {
+      state.imePreedit = state.nextImePreedit;
       const val = e.target.value;
       const layoutNow = getCurrentLayout();
       const isCodeNow = layoutNow === "cangjie" || layoutNow === "boshiamy" || layoutNow === "sucheng";
       const hasTrailingPreedit = isCodeNow
         ? /[a-zA-Z日月金木水火土竹戈十大中一弓人心手口尸廿山女田難卜重]$/.test(val)
-        : /[ㄅ-ㄩˊˇˋ˙]$/.test(val);
+        : ZHUYIN_PREEDIT.test(val);
       if (hasTrailingPreedit) {
         state.composingText = val;
         state.composingRawText = val;
@@ -1691,6 +1700,11 @@ function paintOnKeyboard() {
   }
 }
 
+// 結尾還在拼的注音：從第一個注音符號起，連同音節之間的空格一起算。
+// 手機輸入法會連續拼好幾個字，內容像「ㄐㄧㄣ ㄊㄧㄢ ㄑㄧˋ」
+const ZHUYIN_PREEDIT = /[ㄅ-ㄯㆠ-ㆿˉˊˇˋ˙][ㄅ-ㄯㆠ-ㆿˉˊˇˋ˙\s'’]*$/;
+const LETTER_PREEDIT = /[a-zA-Z][a-zA-Z\s'’]*$/;
+
 function getComposedDisplay(li) {
   const el = state.currentInputEl;
   const val = (el && typeof el.value === "string") ? inputPrefix(li) + el.value : (state.inputs[li] || "");
@@ -1700,7 +1714,7 @@ function getComposedDisplay(li) {
     // 導致組字中的注音符號洩漏進 value（此時 composing=false）。
     // 若直接以原始長度計算 position，鍵位提示會提前跳到下一個字。
     // 因此結尾有注音符號時一併剝離；但若目標字在該位置本身就是注音符號（合法內容），則不剝離。
-    const m = val.match(/[ㄅ-ㄩˊˇˋ˙]+$/);
+    const m = val.match(ZHUYIN_PREEDIT);
     if (m) {
       const stripped = val.slice(0, val.length - m[0].length);
       const targetChars = Array.from(state.lines[li] || "");
@@ -1714,7 +1728,22 @@ function getComposedDisplay(li) {
   const targetChars = Array.from(targetLine);
 
   // 1) 移除結尾的注音符號（選字/組字緩衝區中的未完成拼音）
-  let stripped = val.replace(/[ㄅ-ㄩˊˇˋ˙]+$/, "");
+  let stripped = val.replace(ZHUYIN_PREEDIT, "");
+
+  // 拼音會用空格分開音節（「jin tian」）：只在輸入法回報的組字範圍內找，不會動到前面已打好的英文
+  const preedit = state.imePreedit || "";
+  const letterRun = val.endsWith(preedit) ? preedit.match(LETTER_PREEDIT) : null;
+  if (letterRun) {
+    const beforeRun = val.slice(0, val.length - letterRun[0].length);
+    if (!/[a-zA-Z]/.test(targetChars[Array.from(beforeRun).length] || "")) stripped = beforeRun;
+  }
+
+  // 已選好的字和還在拼的字之間，輸入法也可能插入空格；題目本身的空格要保留
+  if (stripped !== val) {
+    while (/\s$/.test(stripped) && !/\s/.test(targetChars[Array.from(stripped).length - 1] || "")) {
+      stripped = stripped.slice(0, -1);
+    }
+  }
 
   // 2) 移除結尾的英文字母或倉頡字根（若目標字元在該位置不是英文字母）
   const strippedChars = Array.from(stripped);
