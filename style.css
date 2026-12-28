@@ -119,16 +119,19 @@ select{
   margin-left:0;
   margin-right:0;
 }
-.btn-expandable:hover,
-.btn-expandable:focus-visible{
-  width:auto;
-  padding-right:12px;
-}
-.btn-expandable:hover .btn-expand-text,
-.btn-expandable:focus-visible .btn-expand-text{
-  max-width:100px;
-  opacity:1;
-  margin-left:2px;
+/* 只在有滑鼠的裝置展開文字；觸控裝置點一下也會觸發 :hover，按鈕會卡在展開狀態 */
+@media (hover:hover) and (pointer:fine){
+  .btn-expandable:hover,
+  .btn-expandable:focus-visible{
+    width:auto;
+    padding-right:12px;
+  }
+  .btn-expandable:hover .btn-expand-text,
+  .btn-expandable:focus-visible .btn-expand-text{
+    max-width:100px;
+    opacity:1;
+    margin-left:2px;
+  }
 }
 .container{max-width:900px;margin:0 auto;padding:28px 18px 48px}
 /* Home: full-bleed carousel, practice view keeps the narrow column */

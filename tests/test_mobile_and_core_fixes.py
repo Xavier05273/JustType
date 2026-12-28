@@ -228,6 +228,24 @@ class MobileAndCoreFixes(unittest.TestCase):
         page.keyboard.press("Enter")
         self.assertEqual(page.input_value("#inputBox input"), "")
 
+    def test_stats_button_expands_only_with_mouse(self):
+        width = "() => document.querySelector('#statsBtn').getBoundingClientRect().width"
+        phone = self.open(**PHONE)
+        before = phone.evaluate(width)
+        self.assertTrue(phone.evaluate("() => matchMedia('(hover: none) and (pointer: coarse)').matches"))
+        # iOS 點一下會讓按鈕停在 :hover；用 hover() 重現這個狀態
+        phone.hover("#statsBtn")
+        phone.wait_for_timeout(500)
+        self.assertTrue(phone.evaluate("() => document.querySelector('#statsBtn').matches(':hover')"))
+        self.assertEqual(phone.evaluate(width), before)
+        phone.tap("#statsBtn")
+        phone.wait_for_selector("#statsOverlay:not(.hidden)")
+        desktop = self.open()
+        before = desktop.evaluate(width)
+        desktop.hover("#statsBtn")
+        desktop.wait_for_timeout(500)
+        self.assertGreater(desktop.evaluate(width), before + 20)
+
     def test_long_chat_reply_stays_visible(self):
         page = self.open(**PHONE)
         page.evaluate("() => startRound('life_situations')")
