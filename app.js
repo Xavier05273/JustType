@@ -382,8 +382,7 @@ function renderHome() {
       `<h3>${m.title}</h3><p>${m.desc}</p>` +
       `<div class="mode-meta">${customSub}` +
       `<span>個人最佳 <strong>${b ? b.wpm + " 字/分 · " + b.acc + "%" : "—"}</strong></span></div>` +
-      `<span class="mode-card-go">開始挑戰 →</span>` +
-      `<span class="mode-glare" aria-hidden="true"></span>`;
+      `<span class="mode-card-go">開始挑戰 →</span>`;
 
     if (isCustom) {
       const editBtn = card.querySelector(".mode-card-edit");
@@ -490,18 +489,10 @@ function paintCarousel() {
     card.style.visibility = opacity < 0.16 ? "hidden" : "visible";
     card.style.pointerEvents = ao <= 1.6 ? "auto" : "none";
     card.classList.toggle("is-center", ao < 0.5);
-    const glare = card.querySelector(".mode-glare");
-    if (glare) glare.style.opacity = ao < 0.5 ? "1" : Math.max(0, 0.4 - ao * 0.2).toFixed(2);
   });
   const sel = Math.max(0, Math.min(cards.length - 1, Math.round(pos)));
   if (sel !== carousel.selected) {
     carousel.selected = sel;
-    const card = cards[sel];
-    if (card) {
-      card.classList.remove("just-centered");
-      void card.offsetWidth;
-      card.classList.add("just-centered");
-    }
     syncHomeTheme();
   }
   if (carouselDots) {
