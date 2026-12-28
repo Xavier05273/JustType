@@ -1,23 +1,23 @@
 // JustType Service Worker - Offline support and caching
 // 快取名稱與下方的 ?v= 由 stamp_version.py 自動更新，請勿手改
-const CACHE_NAME = "justtype-cache-7dc8ca40e9";
+const CACHE_NAME = "justtype-cache-e29ba5c94f";
 
 const CORE_ASSETS = [
   "./",
   "index.html",
-  "style.css?v=7dc8ca40e9",
-  "app.js?v=7dc8ca40e9",
-  "js/constants.js?v=7dc8ca40e9",
-  "js/queue.js?v=7dc8ca40e9",
-  "js/cin-parser.js?v=7dc8ca40e9",
-  "js/storage.js?v=7dc8ca40e9",
-  "js/bottlenecks.js?v=7dc8ca40e9",
-  "js/chart.js?v=7dc8ca40e9",
-  "js/keyboard.js?v=7dc8ca40e9",
-  "js/decomp-wheel.js?v=7dc8ca40e9",
-  "js/zhuyin.js?v=7dc8ca40e9",
-  "js/chat-mode.js?v=7dc8ca40e9",
-  "js/carousel.js?v=7dc8ca40e9",
+  "style.css?v=e29ba5c94f",
+  "app.js?v=e29ba5c94f",
+  "js/constants.js?v=e29ba5c94f",
+  "js/queue.js?v=e29ba5c94f",
+  "js/cin-parser.js?v=e29ba5c94f",
+  "js/storage.js?v=e29ba5c94f",
+  "js/bottlenecks.js?v=e29ba5c94f",
+  "js/chart.js?v=e29ba5c94f",
+  "js/keyboard.js?v=e29ba5c94f",
+  "js/decomp-wheel.js?v=e29ba5c94f",
+  "js/zhuyin.js?v=e29ba5c94f",
+  "js/chat-mode.js?v=e29ba5c94f",
+  "js/carousel.js?v=e29ba5c94f",
   "manifest.webmanifest",
   "data/data.json",
   "data/zhuyin.json",
