@@ -186,13 +186,6 @@ kbd{
 .mode-meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
 .mode-meta strong{color:var(--ink)}
 .mode-card-go{display:inline-block;margin-top:12px;font-size:14px;font-weight:700;color:var(--card-accent)}
-.mode-glare{
-  position:absolute;inset:0;pointer-events:none;opacity:0;
-  background:linear-gradient(115deg,transparent 35%,rgb(255 255 255 / .38) 50%,transparent 65%);
-  background-size:250% 100%;background-position:120% 0;
-}
-.mode-card.just-centered .mode-glare{animation:glare-sweep .8s ease-out}
-@keyframes glare-sweep{from{background-position:120% 0}to{background-position:-20% 0}}
 .carousel-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin:4px 0 20px}
 .carousel-nav .btn.small{width:36px;height:36px;padding:0;font-size:20px;line-height:1}
 .carousel-nav .btn:disabled{opacity:.35;cursor:default}

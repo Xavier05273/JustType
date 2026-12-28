@@ -246,6 +246,21 @@ class MobileAndCoreFixes(unittest.TestCase):
         desktop.wait_for_timeout(500)
         self.assertGreater(desktop.evaluate(width), before + 20)
 
+    def test_switching_cards_has_no_flash(self):
+        for options in (PHONE, {}):
+            with self.subTest(phone=bool(options)):
+                page = self.open(color_scheme="dark", **options)
+                page.click("#carouselNext")
+                animations = page.evaluate("""() => new Promise((done) => {
+                  const seen = new Set();
+                  const start = performance.now();
+                  (function check() {
+                    document.getAnimations().forEach((a) => { if (a.animationName) seen.add(a.animationName); });
+                    if (performance.now() - start < 1200) requestAnimationFrame(check); else done([...seen]);
+                  })();
+                })""")
+                self.assertEqual(animations, [])
+
     def test_long_chat_reply_stays_visible(self):
         page = self.open(**PHONE)
         page.evaluate("() => startRound('life_situations')")
