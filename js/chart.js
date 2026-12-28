@@ -56,7 +56,7 @@ function triangleShare(u) {
 
 /**
  * 計算速度曲線。兩條線都只算打對的字，和結算畫面的「速度」同一個算法：
- * - 平均速度：從開始到該時間點的平均，終點就是結算速度
+ * - 平均速度：從開始到該時間點的平均，終點就是結算速度；最開頭幾個字合起來算
  * - 即時速度：該時間點前後幾秒的加權平均，越近的字權重越高
  */
 export function computeSpeedSeries(stats) {
@@ -71,30 +71,34 @@ export function computeSpeedSeries(stats) {
 
   // 前後大約各涵蓋 5 個字；題目越長，範圍跟著放寬
   const reach = Math.max(3, (totalSec / logs.length) * 5, totalSec / 25);
+  // 計時從第一個按鍵開始，第一個字沒算到看題目的時間，單獨看會快得不合理；
+  // 開頭約 8 個字合在一起算平均，不從一兩個字推算
+  const openingSec = Math.min(totalSec, Math.max(5, (totalSec / logs.length) * 8));
   const startSec = Math.min(1, totalSec / 4);
   const points = [];
   for (let i = 0; i < SAMPLE_COUNT; i++) {
     const t = startSec + ((totalSec - startSec) * i) / (SAMPLE_COUNT - 1);
+    const averagedSec = Math.max(t, openingSec);
     let typed = 0;
     let weighted = 0;
     correctSpans.forEach(({ from, to }) => {
       const length = to - from;
       if (length > 0) {
-        typed += Math.max(0, Math.min(1, (t - from) / length));
+        typed += Math.max(0, Math.min(1, (averagedSec - from) / length));
         weighted += (triangleShare((to - t) / reach) - triangleShare((from - t) / reach)) / length;
       } else {
-        typed += from <= t ? 1 : 0;
+        typed += from <= averagedSec ? 1 : 0;
         weighted += Math.max(0, 1 - Math.abs(from - t) / reach) / reach;
       }
     });
     const covered = triangleShare((totalSec - t) / reach) - triangleShare(-t / reach);
-    points.push({ t, average: (typed / t) * 60, instant: (weighted / covered) * 60 });
+    points.push({ t, average: (typed / averagedSec) * 60, instant: (weighted / covered) * 60 });
   }
   return { totalSec, points: softenAverage(points), spans };
 }
 
 /**
- * 平均速度剛開始字還很少，會有尖角：每一點和前後約 1.5 秒加權平均。
+ * 平均速度開頭會有小折角：每一點和前後約 1.5 秒加權平均。
  * 越靠近終點範圍越小，所以終點不變，仍等於結算速度。
  */
 function softenAverage(points) {
