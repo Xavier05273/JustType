@@ -75,6 +75,39 @@ class MobileAndCoreFixes(unittest.TestCase):
                     self.assertTrue(page.evaluate(VISIBLE_JS), f"第 {n + 1} 字看不到")
                     page.keyboard.insert_text(page.locator(".char.current").text_content())
 
+    def test_longest_decomposition_hints_fit_on_phone(self):
+        """各輸入法最長的拆字提示都要完整顯示，且開著鍵盤時題目與輸入框仍在畫面內。"""
+        # 窗：注音三符號加 Space；影：注音四符號、倉頡五碼、嘸蝦米最寬字母五碼
+        cin = "%chardef begin\nwwwww 影\nwwwww 窗\n%chardef end\n"
+        fits = """() => {
+          const card = document.querySelector('.decomp-wheel-card.is-center');
+          const wheel = card.parentElement.parentElement.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(card);
+          const text = range.getBoundingClientRect(), box = card.getBoundingClientRect();
+          return text.left >= box.left && text.right <= box.right && box.left >= wheel.left
+            && box.right <= wheel.right && wheel.left >= 0 && wheel.right <= innerWidth;
+        }"""
+        for width, height, keyboard_height in ((320, 568, 260), (360, 640, 300), (390, 664, 330), (750, 342, 240)):
+            page = self.open(**{**PHONE, "viewport": {"width": width, "height": height}})
+            page.set_input_files("#boshiamyFileInput", {
+                "name": "liu.cin", "mimeType": "text/plain", "buffer": cin.encode()})
+            page.wait_for_timeout(1000)  # 等匯入完成的自動關窗
+            for char, expected in (("窗", "t j ; Space"), ("影", "afhhh")):
+                self.start_custom(page, char * 40)
+                page.set_viewport_size({"width": width, "height": keyboard_height})
+                page.wait_for_timeout(200)
+                shown = []
+                for index in range(4):
+                    page.evaluate("i => setDecompWheelTarget(i, true)", index)
+                    shown.append(page.locator(".decomp-wheel-card.is-center").inner_text())
+                    with self.subTest(width=width, hint=shown[-1]):
+                        self.assertTrue(page.evaluate(fits), "提示被切掉")
+                        self.assertTrue(page.evaluate(VISIBLE_JS), "題目或輸入框看不到")
+                self.assertIn(expected, " ".join(shown))
+                self.assertIn("W W W W W", " ".join(shown))
+                page.set_viewport_size({"width": width, "height": height})
+
     def test_settle_count_can_be_edited_with_phone_keyboard_open(self):
         for keyboard_height in (330, 220):
             with self.subTest(keyboard_height=keyboard_height):
