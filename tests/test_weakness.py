@@ -301,6 +301,69 @@ class Weakness(unittest.TestCase):
                 page.click("#practiceWeaknessBtn")
                 self.assertEqual(page.evaluate("() => getState().lines[0]"), "".join(top) * 3)
 
+    # ---- 卡鍵專項重練：每個字各自確定，輸入法才不會拿前後字改選字 ----
+    def start_drill(self, chars, **options):
+        page = self.open(**options)
+        page.evaluate("cs => startBottlenecksPractice([...cs].map((char) => ({ char })))", chars)
+        cdp = page.context.new_cdp_session(page)
+
+        def compose(*steps):
+            for text in steps:
+                cdp.send("Input.imeSetComposition", {"text": text, "selectionStart": len(text), "selectionEnd": len(text)})
+                page.wait_for_timeout(120)
+            return page.evaluate("() => [getState().inputs[0], getState().composing, document.querySelector('#inputBox input').value]")
+        return page, cdp, compose
+
+    def test_drill_commits_each_char_without_enter(self):
+        page, _, compose = self.start_drill("卡鍵人")
+        self.assertEqual(compose("ㄎ", "ㄎㄚ", "卡"), ["卡", False, ""])
+        self.assertEqual(page.evaluate("() => document.activeElement === document.querySelector('#inputBox input')"), True)
+        self.assertEqual(compose("ㄐㄧㄢ", "見"), ["卡", True, "見"], "選錯字時留在組字中讓使用者改選")
+        self.assertEqual(compose("鍵"), ["卡鍵", False, ""])
+        self.assertEqual(compose("ㄖㄣ", "人"), ["卡鍵人", False, ""], "倉頡字根同形的字也要能確定")
+        page.keyboard.press("Enter")
+        self.assertEqual(page.evaluate("() => [getState().inputs[0], getState().finished]"), ["卡鍵人", False])
+        for _ in range(2):
+            for spelling, ch in (("ㄎㄚ", "卡"), ("ㄐㄧㄢ", "鍵"), ("ㄖㄣ", "人")):
+                compose(spelling, ch)
+        page.wait_for_selector("#resultOverlay:not(.hidden)")
+        page.keyboard.press("Enter")
+        self.assertTrue(page.locator("#resultOverlay").is_visible(), "習慣性補按的 Enter 不能關掉成績")
+        logs = page.evaluate("() => getState().charLogs.map((l) => [l.char, l.correct, l.netDuration])")
+        self.assertEqual("".join(c for c, _, _ in logs), "卡鍵人" * 3)
+        self.assertTrue(all(ok for _, ok, _ in logs))
+        self.assertTrue(all(net > 100 for c, _, net in logs if c != "人"), f"上一個字的組字時間不能扣在下一個字上：{logs}")
+        chars = page.evaluate("() => load()")["chars"]
+        self.assertEqual({c: (s["attempts"], s["errors"]) for c, s in chars.items()}, {c: (3, 0) for c in "卡鍵人"})
+
+    def test_drill_does_not_commit_cangjie_radicals_or_wrong_chars(self):
+        page, cdp, compose = self.start_drill("大卡")
+        self.assertEqual(compose("大"), ["", True, "大"], "倉頡字根還在拆碼，不能當成打好的字")
+        cdp.send("Input.insertText", {"text": "太"})
+        page.wait_for_timeout(150)
+        self.assertEqual(page.evaluate("() => [getState().inputs[0], document.querySelector('#inputBox input').value]"), ["太", "太"])
+        page.keyboard.press("Backspace")
+        cdp.send("Input.insertText", {"text": "大"})
+        page.wait_for_timeout(150)
+        self.assertEqual(page.evaluate("() => [getState().inputs[0], document.querySelector('#inputBox input').value]"), ["大", ""])
+
+    def test_only_the_drill_commits_for_the_user(self):
+        page = self.open()
+        self.start_custom(page, "今天天氣")
+        cdp = page.context.new_cdp_session(page)
+        for text in ("ㄐㄧㄣ", "今"):
+            cdp.send("Input.imeSetComposition", {"text": text, "selectionStart": len(text), "selectionEnd": len(text)})
+            page.wait_for_timeout(150)
+        self.assertEqual(page.evaluate("() => [getState().composing, getState().currentInputEl.value]"), [True, "今"])
+
+    def test_drill_on_phone_leaves_composition_alone(self):
+        page, cdp, compose = self.start_drill("卡鍵", **PHONE)
+        page.evaluate("() => { window.blurs = 0; document.querySelector('#inputBox input').addEventListener('blur', () => blurs++); }")
+        self.assertEqual(compose("ㄎㄚ ㄐㄧㄢ", "卡ㄐㄧㄢ"), ["", True, "卡ㄐㄧㄢ"])
+        cdp.send("Input.insertText", {"text": "卡鍵"})
+        page.wait_for_timeout(200)
+        self.assertEqual(page.evaluate("() => [getState().inputs[0], getState().currentInputEl.value, blurs]"), ["卡鍵", "", 0])
+
     def test_backup_round_trip_and_reset(self):
         page = self.open()
         page.evaluate(self.SAMPLE)

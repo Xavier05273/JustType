@@ -443,6 +443,7 @@ html[data-theme="dark"] .on-kb-overlay{
   background:var(--active-line-bg);
 }
 .char{border-radius:6px;padding:0 1px}
+body[data-mode="bottlenecks"] .char{display:inline-block;margin-right:.45em}
 .char.pending{color:var(--pending-char)}
 .char.current{background:var(--current-bg);box-shadow:0 0 0 1px var(--current-border)}
 .char.correct{color:var(--green)}

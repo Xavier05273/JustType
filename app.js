@@ -923,6 +923,7 @@ function createPracticeInput() {
     state.nextImePreedit = "";
     state.composingKeys = [];
     state.composingKeysBase = 0;
+    state.composedByZhuyin = false;
     state.frozenCangjieHint = cangjieHint ? cangjieHint.innerHTML : null;
     state.frozenCangjieInfo = getCurrentPosInfo();
     paint();
@@ -935,6 +936,7 @@ function createPracticeInput() {
     state.composingText = e.data || state.composingText;
     // 此時輸入框還是上一步的內容，等 input 事件更新後才套用
     state.nextImePreedit = e.data || "";
+    if (/[ㄅ-ㄩ]/.test(state.nextImePreedit)) state.composedByZhuyin = true;
     onCommitted(li);
     paint();
   });
@@ -967,6 +969,7 @@ function createPracticeInput() {
     if (checkEnglishProtection(e.target.value)) return;
     state.inputs[li] = inputPrefix(li) + e.target.value;
     onCommitted(li);
+    state.selectionInteractionDuration = 0; // 只屬於這次組字，不能留到下一個字扣時間
     paint();
     maybeFinish();
     const enterCommit = state.enterCommitAt && Date.now() - state.enterCommitAt < 500;
@@ -1014,6 +1017,7 @@ function createPracticeInput() {
       }
       onCommitted(li);
       paint();
+      if (isDrillPreeditCorrect()) setTimeout(commitDrillPreedit, 0);
       return;
     }
     state.forceCollapse = null;
@@ -1841,11 +1845,35 @@ function collapseInputTo(li, inp, cut) {
   paint();
 }
 
+// 卡鍵重練的字彼此無關，留在同一段組字裡，注音輸入法會拿前後字改選字。
+// 電腦的注音輸入法要按 Enter 才確定，所以組字內容一打對就替使用者確定，讓下一個字從空白開始。
+// 只看拼過注音的組字：「大」「人」等字同時是倉頡字根，否則會把還在拆的碼當成打好的字。
+const MOUSE_QUERY = window.matchMedia("(pointer: fine)");
+function isDrillPreeditCorrect() {
+  if (isInputLocked() || state.modeKey !== "bottlenecks" || !state.composing || !state.composedByZhuyin) return false;
+  if (!MOUSE_QUERY.matches || PHONE_QUERY.matches) return false; // 觸控裝置選字後就確定，失焦反而會收起鍵盤
+  const inp = state.currentInputEl;
+  const preedit = state.imePreedit;
+  if (!preedit || !inp.value.endsWith(preedit)) return false;
+  const typed = Array.from(inputPrefix(state.lineIdx) + inp.value);
+  const target = Array.from(state.lines[state.lineIdx]);
+  return typed.length <= target.length && typed.every((ch, i) => norm(ch) === norm(target[i]));
+}
+
+// 失焦會讓輸入法確定目前的組字並觸發 compositionend；延後到 input 事件之後才做
+function commitDrillPreedit() {
+  if (!isDrillPreeditCorrect()) return;
+  state.drillCommitAt = Date.now();
+  state.currentInputEl.blur();
+  focusCurrent();
+}
+
 // 手機不會按 Enter：選字完成且全對時自動收起輸入框；聊天模式則在整句打對時自動送出。
+// 卡鍵重練在電腦上也這樣做，讓每個字都從空白的輸入框開始。
 // 延後執行是為了等輸入法處理完這次選字，不在它的事件途中改動輸入框。
 let autoSubmitTimer = null;
 function scheduleAutoSubmit() {
-  if (!PHONE_QUERY.matches) return;
+  if (!PHONE_QUERY.matches && state.modeKey !== "bottlenecks") return;
   clearTimeout(autoSubmitTimer);
   autoSubmitTimer = setTimeout(autoSubmitTyped, 50);
 }
@@ -3120,6 +3148,11 @@ function bindGlobal() {
     if (resultOverlay.classList.contains("hidden")) return;
     if (e.isComposing || (state && state.composing) || e.keyCode === 229) return;
     if (e.code === "Space" || e.code === "Enter") {
+      // 卡鍵重練已替使用者確定最後一個字，習慣性補按的 Enter 不能把成績關掉
+      if (state && state.drillCommitAt && Date.now() - state.drillCommitAt < 1000) {
+        e.preventDefault();
+        return;
+      }
       // 焦點在按鈕上時交給按鈕自己處理，「回首頁」才不會變成下一回
       if (e.target instanceof Element && e.target.closest("#resultOverlay button")) return;
       e.preventDefault();
