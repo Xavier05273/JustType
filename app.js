@@ -1903,8 +1903,11 @@ function onCommitted(lineIdx) {
     if (isCorrect) {
       correct++;
     }
-    const isLogged = state.charLogs.some((l) => l.line === lineIdx && l.pos === i);
-    if (!isLogged) {
+    const existingLog = state.charLogs.find((l) => l.line === lineIdx && l.pos === i);
+    if (existingLog) {
+      // 改過的字以最後結果為準，曲線圖才會和結算速度一致
+      existingLog.correct = isCorrect;
+    } else {
       const start = state.charStartTime || now;
       const dur = Math.max(10, now - start);
       const imeDur = state.selectionInteractionDuration || 0;
@@ -1923,13 +1926,16 @@ function onCommitted(lineIdx) {
         line: lineIdx,
         pos: i,
         char: ch,
+        startMs: start - state.startedAt,
+        endMs: now - state.startedAt,
         duration: dur,
         netDuration: netDur,
         imeSelectDuration: imeDur,
         cognitiveLatency: latency,
         decomp,
         backspaces: state.charBackspaces || 0,
-        error: !isCorrect
+        error: !isCorrect,
+        correct: isCorrect
       });
       state.charStartTime = now;
       state.charFirstKeyTime = null;
@@ -1998,6 +2004,12 @@ function finishRound() {
   state.finished = true;
   stopTimer();
   state.elapsed = elapsedNow();
+  // 多題一輪時，把這題的時間接在前面幾題之後
+  const roundOffsetMs = (state.roundElapsed || 0) * 1000;
+  state.charLogs.forEach((l) => {
+    l.startMs += roundOffsetMs;
+    l.endMs += roundOffsetMs;
+  });
   state.sessionCompleted = (state.sessionCompleted || 0) + 1;
 
   const currentStageEff = effectiveStats(state.totalTyped, state.totalCorrect, state.elapsed, state.totalKeys);
@@ -2286,8 +2298,9 @@ function showResultModal(stats) {
     }
   }
 
-  renderResultChart(stats.charLogs || []);
+  // 先顯示再畫圖，才量得到圖表實際寬度
   resultOverlay.classList.remove("hidden");
+  renderResultChart(stats);
 }
 
 function startBottlenecksPractice() {
@@ -2930,7 +2943,7 @@ function bindGlobal() {
     chartResizeTimer = setTimeout(() => {
       const tele = getLastResultTelemetry();
       if (!resultOverlay.classList.contains("hidden") && tele) {
-        renderResultChart(tele.charLogs);
+        renderResultChart(tele);
       }
     }, 100);
   });
@@ -3066,6 +3079,8 @@ async function init() {
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
       if (getSavedTheme() === "system") {
         applyTheme("system");
+        const tele = getLastResultTelemetry();
+        if (tele && !resultOverlay.classList.contains("hidden")) renderResultChart(tele);
       }
     });
   }

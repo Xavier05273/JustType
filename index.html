@@ -174,12 +174,13 @@
     <div class="profiler-chart-panel">
       <div class="chart-header">
         <div class="chart-legend" style="margin-left: 0;">
-          <span class="legend-item" id="legendCumWpm"><span class="legend-dot bg-amber"></span> 累計平均 WPM</span>
-          <span class="legend-item" id="legendInstWpm"><span class="legend-dot bg-sky"></span> 即時 WPM</span>
+          <span class="legend-item" id="legendCumWpm"><span class="legend-line is-average"></span> 平均速度</span>
+          <span class="legend-item" id="legendInstWpm"><span class="legend-line is-instant"></span> 即時速度</span>
         </div>
+        <span class="chart-unit">字/分</span>
       </div>
       <div id="chartCanvasContainer" class="chart-canvas-container">
-        <canvas id="resultChartCanvas"></canvas>
+        <canvas id="resultChartCanvas" role="img" aria-label="速度曲線圖"></canvas>
         <div id="chartTooltip" class="chart-tooltip hidden" aria-hidden="true"></div>
       </div>
     </div>
