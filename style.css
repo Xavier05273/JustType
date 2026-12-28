@@ -427,8 +427,14 @@ html[data-theme="dark"] .on-kb-overlay{
 }
 
 @media (max-width:680px){
-  .decomp-wheel{width:220px;height:44px}
-  .decomp-wheel-card{width:200px;height:34px;font-size:12px}
+  .decomp-wheel{height:44px}
+  .decomp-wheel-card{height:34px;font-size:12px}
+}
+/* 手機：滾輪用滿可用寬度（上限 320px），最長的提示（如注音「窗 ㄔ ㄨ ㄤ t j ; Space」）才放得下 */
+@media (max-width:680px),(max-height:500px){
+  .cangjie-hint:has(.decomp-wheel){flex:1 1 262px;min-width:0;max-width:320px}
+  .decomp-wheel{flex:1 1 auto;width:auto;min-width:0}
+  .decomp-wheel-card{width:calc(100% - 16px);padding:2px 6px}
 }
 .target-box{
   background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
