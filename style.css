@@ -950,6 +950,10 @@ html[data-theme="dark"] .stats-msg.is-error{
 
 /* 2. 中間核心圖表區 */
 .profiler-chart-panel {
+  --chart-average: #d97706;
+  --chart-instant: #94a3b8;
+  --chart-instant-fill: rgba(100, 116, 139, 0.10);
+  --chart-grid: rgba(15, 23, 42, 0.08);
   padding: 12px 14px;
   border-radius: 12px;
   background: var(--bg);
@@ -957,6 +961,13 @@ html[data-theme="dark"] .stats-msg.is-error{
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+html[data-theme="dark"] .profiler-chart-panel {
+  --chart-average: #f59e0b;
+  --chart-instant: #64748b;
+  --chart-instant-fill: rgba(148, 163, 184, 0.10);
+  --chart-grid: rgba(148, 163, 184, 0.14);
 }
 
 .chart-header {
@@ -1006,39 +1017,33 @@ html[data-theme="dark"] .stats-msg.is-error{
   gap: 6px;
 }
 
-.legend-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+.legend-line {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
   display: inline-block;
 }
 
-.legend-dot.bg-amber { background: #f59e0b; }
-.legend-dot.bg-sky {
-  background: #38bdf8;
-}
-.legend-dot.bg-zinc {
-  background: #71717a;
-  border-radius: 2px;
+.legend-line.is-average { background: var(--chart-average); }
+.legend-line.is-instant { background: var(--chart-instant); }
+
+.chart-unit {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .chart-canvas-container {
   position: relative;
   width: 100%;
-  height: 190px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.15);
+  height: 200px;
   overflow: hidden;
-}
-
-html[data-theme="light"] .chart-canvas-container {
-  background: rgba(0, 0, 0, 0.03);
 }
 
 #resultChartCanvas {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: pan-y;
 }
 
 /* Tooltip */

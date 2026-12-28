@@ -1,10 +1,16 @@
-// js/chart.js — 測驗結算圖表（Canvas 雙曲線即時 WPM 貝茲曲線平滑繪製與 Tooltip）
+// js/chart.js — 測驗結算圖表（平均速度與即時速度雙曲線、Tooltip）
 
 import { escapeHtml } from "./constants.js?v=7dc8ca40e9";
 
-let chartPoints = [];
+const CHART_HEIGHT = 200;
+const SAMPLE_COUNT = 160;
+const TOOLTIP_WIDTH = 170;
+
 let lastResultTelemetry = null;
-let resultChartHoverIdx = -1;
+let hoverIdx = -1;
+let cachedStats = null;
+let cachedSeries = null;
+let plotted = null;
 
 export function getLastResultTelemetry() {
   return lastResultTelemetry;
@@ -12,7 +18,8 @@ export function getLastResultTelemetry() {
 
 export function setLastResultTelemetry(stats) {
   lastResultTelemetry = stats;
-  resultChartHoverIdx = -1;
+  hoverIdx = -1;
+  document.getElementById("chartTooltip")?.classList.add("hidden");
   // 同步掛載至 window 供測試與除錯
   if (typeof window !== "undefined") {
     window.lastResultTelemetry = stats;
@@ -20,224 +27,246 @@ export function setLastResultTelemetry(stats) {
 }
 
 /**
- * 繪製平滑貝茲曲線
+ * 把每個字換算成「從幾秒打到幾秒」。
+ * 輸入法一次送出好幾個字時，時間平均分給這幾個字，不會變成瞬間暴衝。
  */
-export function drawSmoothLine(ctx, points) {
-  if (!points || !points.length) return;
-  if (points.length === 1) {
-    ctx.moveTo(points[0].x, points[0].y);
-    return;
+function charSpans(logs, scale, totalSec) {
+  const spans = [];
+  for (let i = 0; i < logs.length;) {
+    let next = i + 1;
+    while (next < logs.length && logs[next].endMs === logs[i].endMs) next++;
+    const start = Math.min(totalSec, (logs[i].startMs / 1000) * scale);
+    const end = Math.min(totalSec, (logs[i].endMs / 1000) * scale);
+    const each = (end - start) / (next - i);
+    for (let k = i; k < next; k++) {
+      const from = start + each * (k - i);
+      spans.push({ from, to: from + each, char: logs[k].char, correct: logs[k].correct });
+    }
+    i = next;
   }
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = i > 0 ? points[i - 1] : points[i];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = i < points.length - 2 ? points[i + 2] : p2;
+  return spans;
+}
 
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-
-    ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
-  }
+/** 三角形權重從最左邊累積到 u 的比例（u = -1 到 1） */
+function triangleShare(u) {
+  if (u <= -1) return 0;
+  if (u >= 1) return 1;
+  return u < 0 ? ((1 + u) ** 2) / 2 : 1 - ((1 - u) ** 2) / 2;
 }
 
 /**
- * 繪製折線圖（即時 WPM 與累計平均 WPM 雙曲線）
+ * 計算速度曲線。兩條線都只算打對的字，和結算畫面的「速度」同一個算法：
+ * - 平均速度：從開始到該時間點的平均，終點就是結算速度
+ * - 即時速度：該時間點前後幾秒的加權平均，越近的字權重越高
  */
-export function renderResultChart(logs) {
-  const canvas = document.getElementById("resultChartCanvas");
-  if (!canvas) return;
-  const container = document.getElementById("chartCanvasContainer");
-  const rect = container ? container.getBoundingClientRect() : { width: 680, height: 200 };
-  const width = Math.max(300, Math.floor(rect.width || 680));
-  const height = 190;
-  const dpr = window.devicePixelRatio || 1;
+export function computeSpeedSeries(stats) {
+  const logs = (stats && stats.charLogs) || [];
+  if (!logs.length) return null;
 
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
-  canvas.style.width = width + "px";
-  canvas.style.height = height + "px";
+  const totalSec = stats.sec;
+  // 完成時間過短時結算會改用下限秒數，時間軸跟著等比例放大
+  const scale = stats.rawSec > 0 ? totalSec / stats.rawSec : 1;
+  const spans = charSpans(logs, scale, totalSec);
+  const correctSpans = spans.filter((s) => s.correct);
+
+  // 前後大約各涵蓋 5 個字；題目越長，範圍跟著放寬
+  const reach = Math.max(3, (totalSec / logs.length) * 5, totalSec / 25);
+  const startSec = Math.min(1, totalSec / 4);
+  const points = [];
+  for (let i = 0; i < SAMPLE_COUNT; i++) {
+    const t = startSec + ((totalSec - startSec) * i) / (SAMPLE_COUNT - 1);
+    let typed = 0;
+    let weighted = 0;
+    correctSpans.forEach(({ from, to }) => {
+      const length = to - from;
+      if (length > 0) {
+        typed += Math.max(0, Math.min(1, (t - from) / length));
+        weighted += (triangleShare((to - t) / reach) - triangleShare((from - t) / reach)) / length;
+      } else {
+        typed += from <= t ? 1 : 0;
+        weighted += Math.max(0, 1 - Math.abs(from - t) / reach) / reach;
+      }
+    });
+    const covered = triangleShare((totalSec - t) / reach) - triangleShare(-t / reach);
+    points.push({ t, average: (typed / t) * 60, instant: (weighted / covered) * 60 });
+  }
+  return { totalSec, points: softenAverage(points), spans };
+}
+
+/**
+ * 平均速度剛開始字還很少，會有尖角：每一點和前後約 1.5 秒加權平均。
+ * 越靠近終點範圍越小，所以終點不變，仍等於結算速度。
+ */
+function softenAverage(points) {
+  const lastIdx = points.length - 1;
+  const secPerPoint = (points[lastIdx].t - points[0].t) / lastIdx;
+  const maxRadius = Math.max(4, Math.min(Math.floor(points.length / 8), Math.ceil(1.5 / secPerPoint)));
+  return points.map((p, i) => {
+    const radius = Math.min(maxRadius, lastIdx - i);
+    let sum = 0;
+    let weights = 0;
+    for (let j = Math.max(0, i - radius); j <= i + radius; j++) {
+      const weight = radius + 1 - Math.abs(j - i);
+      sum += points[j].average * weight;
+      weights += weight;
+    }
+    return { ...p, average: sum / weights };
+  });
+}
+
+function seriesFor(stats) {
+  if (cachedStats !== stats) {
+    cachedStats = stats;
+    cachedSeries = computeSpeedSeries(stats);
+  }
+  return cachedSeries;
+}
+
+/** 取 1、2、2.5、5 × 10ⁿ 的整齊刻度間距 */
+function niceStep(max, count) {
+  const rough = max / count;
+  const base = 10 ** Math.floor(Math.log10(rough));
+  return [1, 2, 2.5, 5, 10].find((m) => m * base >= rough) * base;
+}
+
+function timeStep(totalSec, count) {
+  return [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find((s) => totalSec / s <= count)
+    || Math.ceil(totalSec / count / 600) * 600;
+}
+
+function formatTime(sec, totalSec) {
+  if (totalSec < 60) return `${Number(sec.toFixed(1))} 秒`;
+  const whole = Math.round(sec);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+function traceLine(ctx, coords) {
+  coords.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+}
+
+/**
+ * 繪製平均速度與即時速度曲線
+ */
+export function renderResultChart(stats) {
+  const canvas = document.getElementById("resultChartCanvas");
+  const container = document.getElementById("chartCanvasContainer");
+  if (!canvas || !container) return;
+  const width = container.clientWidth;
+  if (!width) return;
+  const height = CHART_HEIGHT;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
 
   const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, width, height);
+  ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+  const css = getComputedStyle(container);
+  const color = (name) => css.getPropertyValue(name).trim();
+  const font = (weight) => `${weight} 12px ${css.fontFamily}`;
+  ctx.font = font(400);
 
-  if (!logs || !logs.length) {
-    ctx.fillStyle = "#71717a";
-    ctx.font = "14px monospace";
+  const series = seriesFor(stats);
+  if (!series) {
+    plotted = null;
+    ctx.fillStyle = color("--muted");
     ctx.textAlign = "center";
-    ctx.fillText("無足夠按鍵記錄可分析", width / 2, height / 2);
-    chartPoints = [];
+    ctx.fillText("這次沒有足夠的打字紀錄", width / 2, height / 2);
+    canvas.setAttribute("aria-label", "這次沒有足夠的打字紀錄");
     return;
   }
 
-  const padding = { top: 30, right: 30, bottom: 40, left: 45 };
-  const chartW = width - padding.left - padding.right;
-  const chartH = height - padding.top - padding.bottom;
+  const { points, totalSec } = series;
+  const last = points[points.length - 1];
+  const peak = Math.max(20, ...points.map((p) => Math.max(p.average, p.instant)));
+  const step = niceStep(peak, 4);
+  const top = Math.ceil(peak / step) * step;
+  const endLabel = String(stats.wpm);
 
-  // Macro Tab: Time Buckets X-Axis & Dual Smooth WPM Curves
-  const totalDurationMs = logs.reduce((acc, l) => acc + (l.duration || 0), 0);
-  const totalSec = Math.max(1, totalDurationMs / 1000);
-  // Dynamic bucket size: 1s default, 2s if > 180s, 3s if > 300s
-  let bucketSize = 1;
-  if (totalSec > 300) {
-    bucketSize = 3;
-  } else if (totalSec > 180) {
-    bucketSize = 2;
-  }
+  const plot = { left: 36, right: width - 38, top: 12, bottom: height - 28 };
+  const xOf = (t) => plot.left + (t / totalSec) * (plot.right - plot.left);
+  const yOf = (v) => plot.bottom - (v / top) * (plot.bottom - plot.top);
 
-  const numBuckets = Math.max(1, Math.ceil(totalSec / bucketSize));
-  const buckets = [];
-  for (let i = 0; i < numBuckets; i++) {
-    buckets.push({
-      bucketIdx: i,
-      timeSec: (i + 1) * bucketSize,
-      chars: [],
-      charCount: 0,
-      logs: [],
-      instantWpm: 0,
-      cumulativeWpm: 0
-    });
-  }
-
-  let elapsedMs = 0;
-  logs.forEach((log) => {
-    elapsedMs += (log.duration || 0);
-    const s = elapsedMs / 1000;
-    let bIdx = Math.floor(s / bucketSize);
-    if (bIdx >= numBuckets) bIdx = numBuckets - 1;
-    buckets[bIdx].chars.push(log.char);
-    buckets[bIdx].charCount += 1;
-    buckets[bIdx].logs.push(log);
-  });
-
-  let cumulativeCount = 0;
-  buckets.forEach((b) => {
-    cumulativeCount += b.charCount;
-    // 即時速度 = 當前時間桶實際字數換算為每分鐘字數
-    b.instantWpm = Math.round((b.charCount / bucketSize) * 60);
-    // 累計均速 = 至今累計字數換算為每分鐘字數
-    b.cumulativeWpm = Math.round((cumulativeCount / b.timeSec) * 60);
-  });
-
-  const maxVal = Math.max(20, ...buckets.map((b) => Math.max(b.instantWpm, b.cumulativeWpm))) * 1.15;
-
-  // Background horizontal grid lines
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+  // 格線與刻度
   ctx.lineWidth = 1;
-  ctx.fillStyle = "rgba(161, 161, 170, 0.6)";
-  ctx.font = "11px monospace";
+  ctx.strokeStyle = color("--chart-grid");
+  ctx.fillStyle = color("--muted");
+  ctx.textBaseline = "middle";
   ctx.textAlign = "right";
-
-  const gridSteps = 4;
-  for (let i = 0; i <= gridSteps; i++) {
-    const val = Math.round((maxVal / gridSteps) * i);
-    const y = padding.top + chartH - (i / gridSteps) * chartH;
+  for (let v = 0; v <= top; v += step) {
+    const y = Math.round(yOf(v)) + 0.5;
     ctx.beginPath();
-    ctx.moveTo(padding.left, y);
-    ctx.lineTo(padding.left + chartW, y);
+    ctx.moveTo(plot.left, y);
+    ctx.lineTo(plot.right, y);
     ctx.stroke();
-    ctx.fillText(`${val}`, padding.left - 8, y + 4);
+    ctx.fillText(String(v), plot.left - 8, y);
+  }
+  ctx.textAlign = "center";
+  const secStep = timeStep(totalSec, Math.max(2, Math.floor((plot.right - plot.left) / 60)));
+  for (let s = 0; s <= totalSec; s += secStep) {
+    ctx.fillText(formatTime(s, totalSec), xOf(s), height - 12);
   }
 
-  const stepX = chartW / Math.max(1, numBuckets);
-  chartPoints = [];
+  const instant = points.map((p) => [xOf(p.t), yOf(p.instant)]);
+  const average = points.map((p) => [xOf(p.t), yOf(p.average)]);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
 
-  const instPts = [];
-  const cumPts = [];
+  // 即時速度：淡色襯底，不搶主線
+  ctx.beginPath();
+  traceLine(ctx, instant);
+  ctx.lineTo(instant[instant.length - 1][0], plot.bottom);
+  ctx.lineTo(instant[0][0], plot.bottom);
+  ctx.closePath();
+  ctx.fillStyle = color("--chart-instant-fill");
+  ctx.fill();
+  ctx.beginPath();
+  traceLine(ctx, instant);
+  ctx.strokeStyle = color("--chart-instant");
+  ctx.lineWidth = 2;
+  ctx.stroke();
 
-  buckets.forEach((b, idx) => {
-    const x = padding.left + idx * stepX + stepX / 2;
-    const instY = padding.top + chartH - (b.instantWpm / maxVal) * chartH;
-    const cumY = padding.top + chartH - (b.cumulativeWpm / maxVal) * chartH;
-    instPts.push({ x, y: instY });
-    cumPts.push({ x, y: cumY });
-    chartPoints.push({
-      x,
-      y: cumY,
-      instY,
-      bucket: b,
-      idx,
-      type: "macro"
-    });
-  });
+  // 平均速度：主線
+  ctx.beginPath();
+  traceLine(ctx, average);
+  ctx.strokeStyle = color("--chart-average");
+  ctx.lineWidth = 3;
+  ctx.stroke();
 
-  // Draw X-axis time labels
-  const labelStep = Math.max(1, Math.ceil(numBuckets / 12));
-  buckets.forEach((b, idx) => {
-    if (idx === 0 || idx === numBuckets - 1 || idx % labelStep === 0) {
-      const x = padding.left + idx * stepX + stepX / 2;
-      ctx.fillStyle = "rgba(161, 161, 170, 0.75)";
-      ctx.font = "11px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText(`${b.timeSec}s`, x, height - 12);
-    }
-  });
-
-  // 1. Draw Curve 2: 即時速度 (Sky blue spline)
-  if (instPts.length > 0) {
+  const dot = (x, y, fill) => {
     ctx.beginPath();
-    drawSmoothLine(ctx, instPts);
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = color("--bg");
     ctx.lineWidth = 2;
     ctx.stroke();
+  };
 
-    // Dots on Instant line
-    instPts.forEach((pt, idx) => {
-      const isHovered = (resultChartHoverIdx === idx);
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, isHovered ? 4.5 : 2, 0, Math.PI * 2);
-      ctx.fillStyle = isHovered ? "#fff" : "#38bdf8";
-      ctx.fill();
-      if (isHovered) {
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    });
-  }
-
-  // 2. Draw Curve 1: 累計平均速度 (Amber spline with subtle area gradient)
-  if (cumPts.length > 0) {
-    // Area fill under Cumulative WPM
+  const hovered = points[hoverIdx];
+  if (hovered) {
+    const x = xOf(hovered.t);
     ctx.beginPath();
-    drawSmoothLine(ctx, cumPts);
-    const lastPt = cumPts[cumPts.length - 1];
-    const firstPt = cumPts[0];
-    ctx.lineTo(lastPt.x, padding.top + chartH);
-    ctx.lineTo(firstPt.x, padding.top + chartH);
-    ctx.closePath();
-    const grad = ctx.createLinearGradient(0, padding.top, 0, padding.top + chartH);
-    grad.addColorStop(0, "rgba(245, 158, 11, 0.22)");
-    grad.addColorStop(1, "rgba(245, 158, 11, 0.0)");
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    // Smooth Line
-    ctx.beginPath();
-    drawSmoothLine(ctx, cumPts);
-    ctx.strokeStyle = "#f59e0b";
-    ctx.lineWidth = 2.5;
-    ctx.lineJoin = "round";
+    ctx.moveTo(x, plot.top);
+    ctx.lineTo(x, plot.bottom);
+    ctx.strokeStyle = color("--muted");
+    ctx.lineWidth = 1;
     ctx.stroke();
-
-    // Dots on Cumulative line
-    cumPts.forEach((pt, idx) => {
-      const isHovered = (resultChartHoverIdx === idx);
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, isHovered ? 5.5 : 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = isHovered ? "#fff" : "#f59e0b";
-      ctx.fill();
-      if (isHovered) {
-        ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    });
+    dot(x, yOf(hovered.instant), color("--chart-instant"));
+    dot(x, yOf(hovered.average), color("--chart-average"));
   }
+
+  // 終點標出結算速度
+  dot(xOf(last.t), yOf(last.average), color("--chart-average"));
+  ctx.font = font(700);
+  ctx.fillStyle = color("--ink");
+  ctx.textAlign = "left";
+  ctx.fillText(endLabel, plot.right + 9, yOf(last.average));
+
+  plotted = { series, xOf };
+  canvas.setAttribute(
+    "aria-label",
+    `速度曲線圖：全程 ${formatTime(totalSec, totalSec)}，平均每分鐘 ${endLabel} 字`
+  );
 }
 
 /**
@@ -249,73 +278,56 @@ export function setupChartInteractions() {
   if (!canvas || !tooltip) return;
 
   function hideTooltip() {
-    resultChartHoverIdx = -1;
+    if (hoverIdx === -1) return;
+    hoverIdx = -1;
     tooltip.classList.add("hidden");
-    if (lastResultTelemetry) renderResultChart(lastResultTelemetry.charLogs);
+    renderResultChart(lastResultTelemetry);
   }
 
   function updateHover(evt) {
-    if (!chartPoints.length || !lastResultTelemetry) return;
-    const rect = canvas.getBoundingClientRect();
-    const mouseX = evt.clientX - rect.left;
+    if (!plotted) return;
+    const { series, xOf } = plotted;
+    const { points, spans, totalSec } = series;
+    const pointerX = evt.clientX - canvas.getBoundingClientRect().left;
+    const firstX = xOf(points[0].t);
+    const lastX = xOf(points[points.length - 1].t);
+    const ratio = Math.max(0, Math.min(1, (pointerX - firstX) / (lastX - firstX)));
+    hoverIdx = Math.round(ratio * (points.length - 1));
+    renderResultChart(lastResultTelemetry);
 
-    let closestIdx = -1;
-    let minDiff = Infinity;
-    chartPoints.forEach((pt, idx) => {
-      const diff = Math.abs(pt.x - mouseX);
-      if (diff < minDiff && diff < (canvas.clientWidth / chartPoints.length) * 1.5) {
-        minDiff = diff;
-        closestIdx = idx;
-      }
-    });
-
-    if (closestIdx === -1) {
-      hideTooltip();
-      return;
-    }
-
-    resultChartHoverIdx = closestIdx;
-    renderResultChart(lastResultTelemetry.charLogs);
-
-    const pt = chartPoints[closestIdx];
-    if (!pt || !pt.bucket) return;
-
-    const b = pt.bucket;
-    const charsSample = b.chars.slice(0, 8).join("");
-    const moreSuffix = b.chars.length > 8 ? "…" : "";
-    const charsDisplay = b.chars.length > 0 ? `「${escapeHtml(charsSample + moreSuffix)}」` : "（無擊鍵）";
+    const point = points[hoverIdx];
+    const found = spans.findIndex((s) => s.to >= point.t);
+    const current = found === -1 ? spans.length - 1 : found;
+    const nearby = spans.slice(Math.max(0, current - 3), current + 4).map((s) => s.char).join("");
 
     tooltip.innerHTML = `
       <div class="tooltip-char-line">
-        <span class="tooltip-char">${b.timeSec} 秒處</span>
-        <span class="tooltip-duration">${b.charCount} 字</span>
+        <span class="tooltip-duration">${formatTime(point.t, totalSec)}</span>
       </div>
       <div class="tooltip-detail-grid">
-        <div>累計均速: <strong style="color:#f59e0b">${b.cumulativeWpm} 字/分</strong></div>
-        <div>即時速度: <strong style="color:#38bdf8">${b.instantWpm} 字/分</strong></div>
-        <div class="tooltip-range-row">區間字元: <span class="tooltip-range-chars">${charsDisplay}</span></div>
+        <div><span class="legend-line is-average"></span> 平均速度 <strong>${Math.round(point.average)}</strong> 字/分</div>
+        <div><span class="legend-line is-instant"></span> 即時速度 <strong>${Math.round(point.instant)}</strong> 字/分</div>
+        <div class="tooltip-range-row">正在打：<span class="tooltip-range-chars">${escapeHtml(nearby)}</span></div>
       </div>
     `;
-
     tooltip.classList.remove("hidden");
-    const ttWidth = 190;
-    let left = pt.x - ttWidth / 2;
-    if (left < 10) left = 10;
-    if (left + ttWidth > canvas.clientWidth - 10) left = canvas.clientWidth - ttWidth - 10;
-    let top = pt.y - 85;
-    if (top < 10) top = pt.y + 20;
 
+    // 放在游標旁邊，不蓋住正在看的點
+    const x = xOf(point.t);
+    const onRight = x + 14 + TOOLTIP_WIDTH <= canvas.clientWidth;
+    const left = onRight ? x + 14 : Math.max(0, x - 14 - TOOLTIP_WIDTH);
+    tooltip.style.width = `${TOOLTIP_WIDTH}px`;
     tooltip.style.left = `${left}px`;
-    tooltip.style.top = `${top}px`;
+    tooltip.style.top = "12px";
   }
 
+  const onTouch = (e) => {
+    if (e.touches[0]) updateHover(e.touches[0]);
+  };
   canvas.addEventListener("mousemove", updateHover);
   canvas.addEventListener("mouseleave", hideTooltip);
-  canvas.addEventListener("touchstart", (e) => {
-    if (e.touches && e.touches[0]) updateHover(e.touches[0]);
-  }, { passive: true });
-  canvas.addEventListener("touchmove", (e) => {
-    if (e.touches && e.touches[0]) updateHover(e.touches[0]);
-  }, { passive: true });
+  canvas.addEventListener("touchstart", onTouch, { passive: true });
+  canvas.addEventListener("touchmove", onTouch, { passive: true });
   canvas.addEventListener("touchend", hideTooltip);
+  canvas.addEventListener("touchcancel", hideTooltip);
 }
