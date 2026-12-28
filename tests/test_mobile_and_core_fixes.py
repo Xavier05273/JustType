@@ -261,6 +261,43 @@ class MobileAndCoreFixes(unittest.TestCase):
                 })""")
                 self.assertEqual(animations, [])
 
+    def test_home_returns_to_practiced_card(self):
+        for options in (PHONE, {}):
+            with self.subTest(phone=bool(options)):
+                page = self.open(**options)
+                center = "() => document.querySelector('.mode-card.is-center').dataset.modeKey"
+                self.assertEqual(page.evaluate(center), "words")
+                page.evaluate("""() => {
+                  const cards = [...document.querySelectorAll('.mode-card')];
+                  const i = cards.findIndex((c) => c.dataset.modeKey === 'litigation_legal_docs');
+                  document.querySelectorAll('.carousel-dot')[i].click();
+                }""")
+                page.wait_for_function("() => document.querySelector('.mode-card.is-center').dataset.modeKey === 'litigation_legal_docs'")
+                page.wait_for_timeout(800)
+                page.click(".mode-card.is-center")
+                self.assertEqual(page.evaluate("() => getState().modeKey"), "litigation_legal_docs")
+                page.click("#backHomeBtn")
+                self.assertTrue(page.locator("#homeView").is_visible())
+                self.assertEqual(page.evaluate(center), "litigation_legal_docs")
+                self.assertEqual(page.evaluate("() => document.body.dataset.mode"), "litigation_legal_docs")
+                # 卡鍵重練不是首頁上的卡片，回來仍停在原本那張
+                page.evaluate("() => { startRound('litigation_legal_docs'); getState().modeKey = 'bottlenecks'; }")
+                page.click("#backHomeBtn")
+                self.assertEqual(page.evaluate(center), "litigation_legal_docs")
+
+    def test_multi_line_placeholder_is_short(self):
+        page = self.open()
+        self.start_custom(page, "第一行\n第二行")
+        placeholder = "() => document.querySelector('#inputBox input').placeholder"
+        self.assertEqual(page.evaluate("() => getState().lines.length"), 2)
+        self.assertEqual(page.evaluate(placeholder), "在此輸入…")
+        page.keyboard.insert_text("第一行")
+        self.assertEqual(page.evaluate("() => getState().lineIdx"), 1, "打滿仍會自動換行")
+        self.assertEqual(page.evaluate(placeholder), "在此輸入…")
+        for mode in ("general_legal_docs", "litigation_legal_docs"):
+            page.evaluate("m => startRound(m)", mode)
+            self.assertEqual(page.evaluate(placeholder), "在此輸入…")
+
     def test_long_chat_reply_stays_visible(self):
         page = self.open(**PHONE)
         page.evaluate("() => startRound('life_situations')")

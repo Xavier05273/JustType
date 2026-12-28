@@ -407,7 +407,8 @@ function renderHome() {
     }
   });
 
-  const startIndex = 0;
+  // 重新產生卡片時停在原本那張，第一次載入才從第一張開始
+  const startIndex = carousel ? carousel.selected : 0;
   carousel = {
     cards,
     pos: startIndex,
@@ -642,6 +643,8 @@ function showHome() {
   document.body.classList.remove("is-practicing");
   homeView.classList.remove("hidden");
   stopTimer();
+  const practiced = state ? MODES.findIndex((m) => m.key === state.modeKey) : -1;
+  if (carousel && practiced >= 0) carousel.selected = practiced;
   renderHome();
 }
 
@@ -844,12 +847,6 @@ function syncInputState() {
   if (isBoshiamyUninitialized) {
     inp.placeholder = "請先點擊上方或鍵盤匯入碼表";
     inp.disabled = true;
-  } else if (state.lines && state.lines.length > 1 && !isChat) {
-    const isLastLine = li >= state.lines.length - 1;
-    inp.placeholder = active
-      ? `第 ${li + 1} / ${state.lines.length} 行：在此輸入…（${isLastLine ? "打滿即完成" : "打滿自動換行"}）`
-      : "（已完成）";
-    inp.disabled = !active;
   } else if (isChat) {
     inp.placeholder = active
       ? (lifeActive ? (PHONE_QUERY.matches ? "輸入訊息…（打對整句自動送出）" : "輸入訊息…（打滿按 Enter 送出）") : "等對方回覆…")
