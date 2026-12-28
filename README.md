@@ -15,8 +15,8 @@
 | 生活情境題 | 40 | LINE 對話格式，一題一輪 |
 | 中英雜燴 | 60 | 中英混排日常句，一題一輪 |
 | 文言文 | 57 | 古文與志怪節錄，一題一輪 |
-| 一般法律公文 | 45 | 一般法律＋普通公文，一題一輪 |
-| 訴訟法律公文 | 48 | 程序法＋訴訟公文，一題一輪 |
+| 一般法律公文 | 45 | 一般法律＋總統令，一題一輪 |
+| 訴訟法律公文 | 48 | 程序法＋大法官解釋，一題一輪 |
 
 ## 怎麼跑
 
@@ -50,6 +50,7 @@ python3 serve.py 8092
 - `data/` — 題庫與字庫：`data.json`（題庫）、`zhuyin.json`（注音，源自 CNS11643 全字庫）、`cangjie.json`（倉頡，源自 Cangjie3-Plus，速成由倉頡推導）
 - `build_cangjie.py` — 重建倉頡拆字字庫（Cangjie3-Plus）
 - `build_zhuyin.py` — 重建注音字庫（全字庫 CNS11643）
+- `build_legal_docs.py` — 從官方網站重建法律公文題庫
 - `stamp_version.py` — 替樣式與程式檔網址加上版本號（合併到 `main` 後自動執行）
 - `serve.py`、`serve.sh` — 靜態伺服器
 - `validate_queue.js` — 抽題回歸門（`node validate_queue.js`）
@@ -62,8 +63,9 @@ python3 serve.py 8092
 
 - 單字、句子、小短文、長文章、生活情境、中英雜燴：原創撰寫
 - 文言文：古代公有領域文本，已轉為台灣常用繁體
-- 法律條文：中華民國現行法規短條文
-- 公文：原創虛構範例，無真實機關、姓名與案號
+- 法律條文、大法官解釋：全國法規資料庫（law.moj.gov.tw）原文
+- 公文：總統府公報（www.president.gov.tw）刊載的總統令原文
+- 每題的 `source`、`url` 記錄出處；`python3 build_legal_docs.py --check` 可重新抓官方原文逐字比對
 
 ## 授權
 
