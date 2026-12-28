@@ -6,38 +6,38 @@ import {
   LS_CUSTOM_TEXT, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
   CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, PUNCT_MAP, ROUND_TARGET, MODES,
   LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
-} from "./js/constants.js?v=97c2fdc12f";
+} from "./js/constants.js?v=9f14f3f5fb";
 
 import {
   loadJSON, saveJSON, loadBest, loadHist, openIndexedDB, loadTableFromIDB, saveTableToIDB,
   fetchOrLoadCached, removeTablesFromIDB, loadBoshiamyFromIDB, saveBoshiamyToIDB,
   updateTableInIDB, IDB_KEY_BOSHIAMY, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_KEY_WEAKNESS, IDB_OLD_KEYS
-} from "./js/storage.js?v=97c2fdc12f";
+} from "./js/storage.js?v=9f14f3f5fb";
 
-import { parseCinTable } from "./js/cin-parser.js?v=97c2fdc12f";
-import { zhuyinAt } from "./js/zhuyin.js?v=97c2fdc12f";
-import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js?v=97c2fdc12f";
+import { parseCinTable } from "./js/cin-parser.js?v=9f14f3f5fb";
+import { zhuyinAt } from "./js/zhuyin.js?v=9f14f3f5fb";
+import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js?v=9f14f3f5fb";
 import {
   createTracker, interruptTracker, observe, trackedCells, recordCells, emptyWeakness, mergeWeakness,
   rankWeakness, WEAKNESS_VIEWS
-} from "./js/weakness.js?v=97c2fdc12f";
+} from "./js/weakness.js?v=9f14f3f5fb";
 import {
   renderResultChart, setupChartInteractions, setLastResultTelemetry, getLastResultTelemetry
-} from "./js/chart.js?v=97c2fdc12f";
+} from "./js/chart.js?v=9f14f3f5fb";
 
 import {
   buildOnKeyboard, flashKeyElement, clearKeyError, findOnKbKey, setExpectedKey,
   getCurrentExpectedKey, clearCurrentExpectedKey
-} from "./js/keyboard.js?v=97c2fdc12f";
+} from "./js/keyboard.js?v=9f14f3f5fb";
 
 import {
   DECOMP_METHODS, DECOMP_RING_STEP, DECOMP_RING_RADIUS, lookupCangjieForChar,
   radicalsForCode, suchengCodeForChar, decompositionFor, decompositionCardHTML, methodLabel, methodIndex,
   getDecompWheel, clearDecompWheel, setDecompWheelTarget, buildDecompWheel,
   updateDecompWheelCardText, setDecompWheelChar, bindDecompWheelEvents
-} from "./js/decomp-wheel.js?v=97c2fdc12f";
+} from "./js/decomp-wheel.js?v=9f14f3f5fb";
 
-import { parseChatMessages, buildChatState } from "./js/chat-mode.js?v=97c2fdc12f";
+import { parseChatMessages, buildChatState } from "./js/chat-mode.js?v=9f14f3f5fb";
 
 // ---- DOM 選擇器與快取節點 ----
 const $ = (s) => document.querySelector(s);

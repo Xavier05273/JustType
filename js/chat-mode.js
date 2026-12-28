@@ -1,6 +1,6 @@
 // js/chat-mode.js — 生活情境題（LINE 回合對話）解析與狀態機
 
-import { ME } from "./constants.js?v=97c2fdc12f";
+import { ME } from "./constants.js?v=9f14f3f5fb";
 
 /**
  * 解析 LINE 對話文本：
