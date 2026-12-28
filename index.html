@@ -263,10 +263,13 @@
     <div id="statsOverview" class="stats-overview"></div>
     <div class="weakness-head">
       <div class="stats-section-title">弱點字</div>
-      <div id="weaknessTabs" class="weakness-tabs" role="group" aria-label="弱點字排序方式"></div>
+      <div class="weakness-tabs" role="group" aria-label="弱點字排序方式"></div>
     </div>
     <ol id="weaknessList" class="weakness-list"></ol>
-    <button id="practiceWeaknessBtn" class="btn small hidden" type="button">練這些字</button>
+    <div id="weaknessActions" class="weakness-actions hidden">
+      <button id="practiceWeaknessBtn" class="btn small" type="button">練這些字</button>
+      <button id="moreWeaknessBtn" class="btn small" type="button">更多</button>
+    </div>
     <div class="stats-section-title">各模式個人最佳</div>
     <div id="statsBestGrid" class="stats-best-grid"></div>
     <div class="stats-section-title">最近練習紀錄</div>
@@ -283,6 +286,14 @@
       <button id="resetStatsBtn" class="btn small danger" type="button" title="清除所有練習紀錄、個人最佳成績與弱點字">🗑️ 刪除紀錄</button>
     </div>
   </div>
+</div>
+
+<div id="weaknessPage" class="weakness-page hidden" role="dialog" aria-modal="true" aria-label="全部弱點字">
+  <div class="weakness-page-head">
+    <button id="closeWeaknessPageBtn" class="btn ghost" type="button">← 返回</button>
+    <div class="weakness-tabs" role="group" aria-label="弱點字排序方式"></div>
+  </div>
+  <ol id="weaknessFullList" class="weakness-list"></ol>
 </div>
 
 <script type="module" src="app.js?v=0f993d2bf8"></script>

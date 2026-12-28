@@ -805,18 +805,28 @@ html[data-theme="dark"] .anomaly-line{color:#fbbf24}
 }
 .weakness-tab[aria-pressed="true"]{border-color:var(--line);background:var(--bg);color:var(--ink);font-weight:700}
 .weakness-list{
-  list-style:none;counter-reset:rank;margin:0 0 8px;padding:0;
+  list-style:none;margin:0 0 8px;padding:0;
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
 }
 .weakness-list li:not(.stats-empty){
-  counter-increment:rank;display:flex;align-items:center;gap:10px;
+  display:flex;align-items:center;gap:10px;
   padding:4px 12px;background:var(--bg);border-radius:8px;
 }
-.weakness-list li:not(.stats-empty)::before{content:counter(rank);min-width:1.4em;font-size:12px;color:var(--muted)}
+.weakness-rank{min-width:1.4em;font-size:12px;color:var(--muted)}
 .weakness-list .stats-empty{grid-column:1/-1;padding:12px 0}
 .weakness-char{font-size:20px;font-weight:700}
 .weakness-detail{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
-#practiceWeaknessBtn{align-self:flex-start;margin-bottom:8px}
+.weakness-actions{display:flex;gap:8px;margin-bottom:8px}
+/* 全部弱點字：蓋住整個畫面，返回後仍是原本的統計視窗 */
+.weakness-page{position:fixed;inset:0;z-index:30;background:var(--panel);overflow-y:auto;overscroll-behavior:contain}
+.weakness-page-head{
+  position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:var(--panel);border-bottom:1px solid var(--line);
+}
+.weakness-page-head .btn{padding:0 10px;min-height:40px;white-space:nowrap}
+.weakness-page .weakness-list{max-width:900px;margin:0 auto;padding:12px 12px max(20px,env(safe-area-inset-bottom))}
+/* 字數很多時，畫面外的列先不排版，捲動才順 */
+.weakness-page .weakness-list li:not(.stats-empty){content-visibility:auto;contain-intrinsic-size:auto 40px}
 .stats-best-grid{
   display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;margin-bottom:14px;
 }
@@ -1426,8 +1436,8 @@ html[data-theme="light"] .tooltip-decomp {
   .stats-overview { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .stats-best-grid { grid-template-columns: 1fr; gap: 6px; }
   .weakness-list { grid-template-columns: 1fr; }
-  .weakness-tab, #practiceWeaknessBtn { min-height: 40px; }
-  #practiceWeaknessBtn { align-self: stretch; }
+  .weakness-tab, .weakness-actions .btn { min-height: 40px; }
+  .weakness-actions .btn { flex: 1; }
   .stats-hist-wrap { max-height: 150px; min-height: 100px; }
 
   .profiler-kpi-grid {

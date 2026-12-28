@@ -72,9 +72,15 @@ const exportStatsBtn = $("#exportStatsBtn");
 const importStatsBtn = $("#importStatsBtn");
 const statsFileInput = $("#statsFileInput");
 const statsMsg = $("#statsMsg");
-const weaknessTabs = $("#weaknessTabs");
+const weaknessTabs = document.querySelectorAll(".weakness-tabs");
 const weaknessList = $("#weaknessList");
+const weaknessActions = $("#weaknessActions");
 const practiceWeaknessBtn = $("#practiceWeaknessBtn");
+const moreWeaknessBtn = $("#moreWeaknessBtn");
+const weaknessPage = $("#weaknessPage");
+const weaknessFullList = $("#weaknessFullList");
+const closeWeaknessPageBtn = $("#closeWeaknessPageBtn");
+const WEAKNESS_TOP = 10; // 統計視窗列出的字數，也是一次練習的字數
 const backHomeBtn = $("#backHomeBtn");
 const changeCustomTextBtn = $("#changeCustomTextBtn");
 const customTextOverlay = $("#customTextOverlay");
@@ -92,6 +98,7 @@ let openCustomTextModal = null;
 let closeCustomTextModal = null;
 let openBoshiamyModal = null;
 let closeBoshiamyModal = null;
+let closeWeaknessPage = null;
 let escConfirmTimer = null;
 let escConfirmActive = false;
 let resultTimeoutId = null;
@@ -2466,31 +2473,63 @@ function bindGlobal() {
     renderWeakness();
   }
 
-  function renderWeakness() {
-    weaknessTabs.innerHTML = WEAKNESS_VIEWS.map((v) =>
-      `<button type="button" class="weakness-tab" data-view="${v.key}" aria-pressed="${v.key === weaknessView}">${v.title}</button>`
-    ).join("");
-    weaknessRows = rankWeakness(weaknessData, weaknessView, Date.now());
-    practiceWeaknessBtn.classList.toggle("hidden", !weaknessRows.length);
-    weaknessList.innerHTML = weaknessRows.map((r) => {
-      const wrong = `${r.attempts} 次錯 ${r.errors} 次`;
-      const slow = r.ratio !== null ? `花 ${r.ratio.toFixed(1)} 倍時間` : "";
-      const detail = weaknessView === "slow" ? slow
-        : weaknessView === "error" ? wrong
-          : [r.errors ? wrong : "", r.slow ? slow : ""].filter(Boolean).join(" · ");
-      return `<li><span class="weakness-char">${escapeHtml(r.char)}</span><span class="weakness-detail">${detail}</span></li>`;
-    }).join("") || `<li class="stats-empty">還沒有弱點字，同一個字練過 3 次才會列入</li>`;
+  function weaknessRowHTML(r, i) {
+    const wrong = `${r.attempts} 次錯 ${r.errors} 次`;
+    const slow = r.ratio !== null ? `花 ${r.ratio.toFixed(1)} 倍時間` : "";
+    const detail = weaknessView === "slow" ? slow
+      : weaknessView === "error" ? wrong
+        : [r.errors ? wrong : "", r.slow ? slow : ""].filter(Boolean).join(" · ");
+    return `<li><span class="weakness-rank">${i + 1}</span><span class="weakness-char">${escapeHtml(r.char)}</span><span class="weakness-detail">${detail}</span></li>`;
   }
 
-  weaknessTabs.addEventListener("click", (e) => {
+  // 統計視窗只列前幾名；全部弱點字的畫面開著時才一併更新完整清單
+  function renderWeakness() {
+    const empty = `<li class="stats-empty">還沒有弱點字，同一個字練過 3 次才會列入</li>`;
+    weaknessTabs.forEach((el) => {
+      el.innerHTML = WEAKNESS_VIEWS.map((v) =>
+        `<button type="button" class="weakness-tab" data-view="${v.key}" aria-pressed="${v.key === weaknessView}">${v.title}</button>`
+      ).join("");
+    });
+    weaknessRows = rankWeakness(weaknessData, weaknessView, Date.now());
+    const total = weaknessRows.length;
+    weaknessActions.classList.toggle("hidden", !total);
+    practiceWeaknessBtn.textContent = total > WEAKNESS_TOP ? `練前 ${WEAKNESS_TOP} 個字` : "練這些字";
+    moreWeaknessBtn.classList.toggle("hidden", total <= WEAKNESS_TOP);
+    moreWeaknessBtn.textContent = `更多（共 ${total} 個）`;
+    weaknessList.innerHTML = weaknessRows.slice(0, WEAKNESS_TOP).map(weaknessRowHTML).join("") || empty;
+    if (!weaknessPage.classList.contains("hidden")) {
+      weaknessFullList.innerHTML = weaknessRows.map(weaknessRowHTML).join("") || empty;
+    }
+  }
+
+  weaknessTabs.forEach((el) => el.addEventListener("click", (e) => {
     const tab = e.target.closest("[data-view]");
     if (!tab) return;
     weaknessView = tab.dataset.view;
+    weaknessPage.scrollTop = 0;
     renderWeakness();
-    weaknessTabs.querySelector(`[data-view="${weaknessView}"]`).focus();
+    el.querySelector(`[data-view="${weaknessView}"]`).focus();
+  }));
+
+  moreWeaknessBtn.addEventListener("click", () => {
+    weaknessPage.classList.remove("hidden");
+    statsOverlay.setAttribute("inert", "");
+    renderWeakness();
+    weaknessPage.scrollTop = 0;
+    closeWeaknessPageBtn.focus();
   });
+
+  closeWeaknessPage = function () {
+    weaknessPage.classList.add("hidden");
+    weaknessFullList.innerHTML = "";
+    statsOverlay.removeAttribute("inert");
+    // 換過分頁後可能不到 10 個字，「更多」就不在了
+    (moreWeaknessBtn.classList.contains("hidden") ? closeStatsBtn : moreWeaknessBtn).focus();
+  };
+  closeWeaknessPageBtn.addEventListener("click", closeWeaknessPage);
+
   practiceWeaknessBtn.addEventListener("click", () => {
-    const rows = weaknessRows;
+    const rows = weaknessRows.slice(0, WEAKNESS_TOP);
     closeStatsModal();
     startBottlenecksPractice(rows);
   });
@@ -2972,6 +3011,10 @@ function bindGlobal() {
       }
       if (customTextOverlay && !customTextOverlay.classList.contains("hidden")) {
         closeCustomTextModal();
+        return;
+      }
+      if (!weaknessPage.classList.contains("hidden")) {
+        closeWeaknessPage();
         return;
       }
       if (statsOverlay && !statsOverlay.classList.contains("hidden")) {
