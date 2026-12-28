@@ -796,6 +796,27 @@ html[data-theme="dark"] .anomaly-line{color:#fbbf24}
 .stats-section-title{
   font-size:14px;font-weight:700;color:var(--muted);margin:10px 0 6px;display:flex;align-items:center;gap:6px;
 }
+.weakness-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin-bottom:6px}
+.weakness-head .stats-section-title{margin:0}
+.weakness-tabs{display:flex;gap:4px}
+.weakness-tab{
+  border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);
+  font:inherit;font-size:13px;padding:4px 8px;cursor:pointer;white-space:nowrap;
+}
+.weakness-tab[aria-pressed="true"]{border-color:var(--line);background:var(--bg);color:var(--ink);font-weight:700}
+.weakness-list{
+  list-style:none;counter-reset:rank;margin:0 0 8px;padding:0;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+}
+.weakness-list li:not(.stats-empty){
+  counter-increment:rank;display:flex;align-items:center;gap:10px;
+  padding:4px 12px;background:var(--bg);border-radius:8px;
+}
+.weakness-list li:not(.stats-empty)::before{content:counter(rank);min-width:1.4em;font-size:12px;color:var(--muted)}
+.weakness-list .stats-empty{grid-column:1/-1;padding:12px 0}
+.weakness-char{font-size:20px;font-weight:700}
+.weakness-detail{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
+#practiceWeaknessBtn{align-self:flex-start;margin-bottom:8px}
 .stats-best-grid{
   display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;margin-bottom:14px;
 }
@@ -1404,6 +1425,9 @@ html[data-theme="light"] .tooltip-decomp {
   .hud { gap: 10px; }
   .stats-overview { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .stats-best-grid { grid-template-columns: 1fr; gap: 6px; }
+  .weakness-list { grid-template-columns: 1fr; }
+  .weakness-tab, #practiceWeaknessBtn { min-height: 40px; }
+  #practiceWeaknessBtn { align-self: stretch; }
   .stats-hist-wrap { max-height: 150px; min-height: 100px; }
 
   .profiler-kpi-grid {

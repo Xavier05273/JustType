@@ -1,5 +1,5 @@
 // app.js — JustType 繁體中文打字練習核心主程式
-// 模組化重構：各專門功能已拆分至 js/ 目錄（constants, storage, queue, cin-parser, bottlenecks, chart, keyboard, decomp-wheel, chat-mode, carousel）
+// 模組化重構：各專門功能已拆分至 js/ 目錄（constants, storage, queue, cin-parser, bottlenecks, weakness, chart, keyboard, decomp-wheel, chat-mode, carousel）
 
 import {
   LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_LAYOUT, LS_DECOMP,
@@ -11,12 +11,16 @@ import {
 import {
   loadJSON, saveJSON, loadBest, loadHist, openIndexedDB, loadTableFromIDB, saveTableToIDB,
   fetchOrLoadCached, removeTablesFromIDB, loadBoshiamyFromIDB, saveBoshiamyToIDB,
-  IDB_KEY_BOSHIAMY, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_OLD_KEYS
+  updateTableInIDB, IDB_KEY_BOSHIAMY, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_KEY_WEAKNESS, IDB_OLD_KEYS
 } from "./js/storage.js?v=d10df5d1f8";
 
 import { parseCinTable } from "./js/cin-parser.js?v=d10df5d1f8";
 import { zhuyinAt } from "./js/zhuyin.js?v=d10df5d1f8";
 import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js?v=d10df5d1f8";
+import {
+  createTracker, interruptTracker, observe, trackedCells, recordCells, emptyWeakness, mergeWeakness,
+  rankWeakness, WEAKNESS_VIEWS
+} from "./js/weakness.js?v=d10df5d1f8";
 import {
   renderResultChart, setupChartInteractions, setLastResultTelemetry, getLastResultTelemetry
 } from "./js/chart.js?v=d10df5d1f8";
@@ -68,6 +72,9 @@ const exportStatsBtn = $("#exportStatsBtn");
 const importStatsBtn = $("#importStatsBtn");
 const statsFileInput = $("#statsFileInput");
 const statsMsg = $("#statsMsg");
+const weaknessTabs = $("#weaknessTabs");
+const weaknessList = $("#weaknessList");
+const practiceWeaknessBtn = $("#practiceWeaknessBtn");
 const backHomeBtn = $("#backHomeBtn");
 const changeCustomTextBtn = $("#changeCustomTextBtn");
 const customTextOverlay = $("#customTextOverlay");
@@ -353,6 +360,27 @@ function ensureCustomData() {
   }
 }
 
+// ---- 弱點字紀錄 ----
+let weaknessSaved = Promise.resolve();
+
+// 完成一題或中途離開時各呼叫一次；同一題只會記錄一次
+function saveWeakness(complete) {
+  const tracker = state && state.tracker;
+  if (!tracker) return;
+  state.tracker = null;
+  const { anomalous } = effectiveStats(state.totalTyped, state.totalCorrect, elapsedNow(), state.totalKeys);
+  if (anomalous || state.pasted) return;
+  const cells = trackedCells(tracker, complete);
+  if (!cells.length) return;
+  const device = getCurrentLayout() + (PHONE_QUERY.matches ? ":phone" : "");
+  const now = Date.now();
+  weaknessSaved = updateTableInIDB(IDB_KEY_WEAKNESS, (data) => recordCells(data || emptyWeakness(), cells, device, now));
+}
+
+function interruptTyping() {
+  if (state && state.tracker) interruptTracker(state.tracker);
+}
+
 // ---- 首頁 3D 卡片輪播 ----
 function renderHome() {
   ensureCustomData();
@@ -618,6 +646,7 @@ function bindCarousel() {
 
 // ---- 打字狀態與題目流程 ----
 function showHome() {
+  saveWeakness(false);
   if (state && state.timerId) {
     clearInterval(state.timerId);
     state.timerId = null;
@@ -698,6 +727,7 @@ function checkEnglishProtection(val) {
 function triggerEnglishProtection(cleaned) {
   const inputEl = state.currentInputEl;
   if (!inputEl) return;
+  interruptTyping();
   inputEl.value = cleaned;
   state.lastInputVal = cleaned;
   state.inputs[state.lineIdx] = inputPrefix(state.lineIdx) + cleaned;
@@ -709,6 +739,7 @@ function triggerEnglishProtection(cleaned) {
 }
 
 function startRound(modeKey) {
+  saveWeakness(false);
   if (state && state.timerId) {
     clearInterval(state.timerId);
     state.timerId = null;
@@ -786,6 +817,8 @@ function startRound(modeKey) {
     charFirstKeyTime: null,
     charBackspaces: 0,
     charLogs: [],
+    tracker: createTracker(),
+    pasted: false,
     roundCharLogs: sameMode && prevCount > 0 ? (state.roundCharLogs || []) : [],
     roundStages: prevStages,
     finished: false,
@@ -945,6 +978,7 @@ function createPracticeInput() {
     }
     const li = state.lineIdx;
     ensureTimerStarted();
+    if (e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop") state.pasted = true;
     if (checkEnglishProtection(e.target.value)) return;
     if (e.inputType === "deleteContentBackward" || e.inputType === "deleteContentForward") {
       clearKeyError(onKeyboard, state);
@@ -1923,9 +1957,17 @@ function paint() {
 function onCommitted(lineIdx) {
   const line = state.lines[lineIdx];
   const targetChars = Array.from(line);
-  const inputChars = Array.from(displayFor(lineIdx));
+  const display = displayFor(lineIdx);
+  const inputChars = Array.from(display);
   let correct = 0;
   const now = Date.now();
+  if (state.tracker) {
+    const raw = inputPrefix(lineIdx) + (state.currentInputEl ? state.currentInputEl.value : "");
+    observe(state.tracker, {
+      line: lineIdx, target: targetChars, shown: inputChars, preedit: raw.slice(display.length),
+      composing: state.composing, now
+    });
+  }
 
   for (let i = 0; i < targetChars.length && i < inputChars.length; i++) {
     const isCorrect = norm(inputChars[i]) === norm(targetChars[i]);
@@ -2033,6 +2075,7 @@ function finishRound() {
   state.finished = true;
   stopTimer();
   state.elapsed = elapsedNow();
+  saveWeakness(true);
   // 多題一輪時，把這題的時間接在前面幾題之後
   const roundOffsetMs = (state.roundElapsed || 0) * 1000;
   state.charLogs.forEach((l) => {
@@ -2332,10 +2375,11 @@ function showResultModal(stats) {
   renderResultChart(stats);
 }
 
-function startBottlenecksPractice() {
-  const tele = getLastResultTelemetry();
-  if (!tele || !tele.bottlenecks || !tele.bottlenecks.length) return;
-  const drill = generateBottleneckDrill(tele.bottlenecks);
+// 預設練這次結算的卡鍵字；也可以指定要練的字（弱點字排行）
+function startBottlenecksPractice(chars) {
+  const list = chars || (getLastResultTelemetry() || {}).bottlenecks || [];
+  if (!list.length) return;
+  const drill = generateBottleneckDrill(list);
   resultOverlay.classList.add("hidden");
   currentBottleneckDrillText = drill;
   if (state && state.timerId) {
@@ -2412,10 +2456,53 @@ function bindGlobal() {
     statsMsg.className = `stats-msg is-${type || "success"}`;
   }
 
+  let weaknessView = WEAKNESS_VIEWS[0].key;
+  let weaknessData = emptyWeakness();
+  let weaknessRows = [];
+
+  async function loadWeakness() {
+    await weaknessSaved;
+    weaknessData = (await loadTableFromIDB(IDB_KEY_WEAKNESS)) || emptyWeakness();
+    renderWeakness();
+  }
+
+  function renderWeakness() {
+    weaknessTabs.innerHTML = WEAKNESS_VIEWS.map((v) =>
+      `<button type="button" class="weakness-tab" data-view="${v.key}" aria-pressed="${v.key === weaknessView}">${v.title}</button>`
+    ).join("");
+    weaknessRows = rankWeakness(weaknessData, weaknessView, Date.now());
+    practiceWeaknessBtn.classList.toggle("hidden", !weaknessRows.length);
+    weaknessList.innerHTML = weaknessRows.map((r) => {
+      const wrong = `${r.attempts} 次錯 ${r.errors} 次`;
+      const slow = r.ratio !== null ? `花 ${r.ratio.toFixed(1)} 倍時間` : "";
+      const detail = weaknessView === "slow" ? slow
+        : weaknessView === "error" ? wrong
+          : [r.errors ? wrong : "", r.slow ? slow : ""].filter(Boolean).join(" · ");
+      return `<li><span class="weakness-char">${escapeHtml(r.char)}</span><span class="weakness-detail">${detail}</span></li>`;
+    }).join("") || `<li class="stats-empty">還沒有弱點字，同一個字練過 3 次才會列入</li>`;
+  }
+
+  weaknessTabs.addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-view]");
+    if (!tab) return;
+    weaknessView = tab.dataset.view;
+    renderWeakness();
+    weaknessTabs.querySelector(`[data-view="${weaknessView}"]`).focus();
+  });
+  practiceWeaknessBtn.addEventListener("click", () => {
+    const rows = weaknessRows;
+    closeStatsModal();
+    startBottlenecksPractice(rows);
+  });
+  window.addEventListener("blur", interruptTyping);
+  document.addEventListener("visibilitychange", interruptTyping);
+
   function openStatsModal() {
     if (!statsOverlay) return;
+    interruptTyping();
     setStatsMsg("");
     renderStatsModal();
+    loadWeakness();
     statsOverlay.classList.remove("hidden");
     updateInert();
   }
@@ -2430,8 +2517,9 @@ function bindGlobal() {
     updateInert();
   }
 
-  function exportStats() {
+  async function exportStats() {
     try {
+      await weaknessSaved;
       const best = loadBest();
       const hist = loadHist();
       const data = {
@@ -2439,7 +2527,8 @@ function bindGlobal() {
         version: 1,
         exportedAt: new Date().toISOString(),
         best,
-        history: hist
+        history: hist,
+        weakness: (await loadTableFromIDB(IDB_KEY_WEAKNESS)) || emptyWeakness()
       };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
       const url = URL.createObjectURL(blob);
@@ -2457,7 +2546,7 @@ function bindGlobal() {
     }
   }
 
-  function importStatsJSON(jsonStr) {
+  async function importStatsJSON(jsonStr) {
     let parsed;
     try {
       parsed = JSON.parse(jsonStr);
@@ -2522,6 +2611,11 @@ function bindGlobal() {
       });
       currentHist.sort((a, b) => (b.time || 0) - (a.time || 0));
       saveJSON(LS_HIST, currentHist.slice(0, 50));
+    }
+
+    if (parsed.weakness) {
+      await updateTableInIDB(IDB_KEY_WEAKNESS, (data) => mergeWeakness(data || emptyWeakness(), parsed.weakness));
+      await loadWeakness();
     }
 
     renderHome();
@@ -2905,9 +2999,11 @@ function bindGlobal() {
   });
 
   $("#resetStatsBtn").addEventListener("click", () => {
-    if (confirm("確定要清除所有練習紀錄與個人最佳成績嗎？此動作無法復原。")) {
+    if (confirm("確定要清除所有練習紀錄、個人最佳成績與弱點字嗎？此動作無法復原。")) {
       localStorage.removeItem(LS_BEST);
       localStorage.removeItem(LS_HIST);
+      weaknessSaved = weaknessSaved.then(() => removeTablesFromIDB([IDB_KEY_WEAKNESS]));
+      loadWeakness();
       renderHome();
       if (statsOverlay && !statsOverlay.classList.contains("hidden")) {
         renderStatsModal();

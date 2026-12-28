@@ -48,6 +48,7 @@ export const IDB_KEY_BOSHIAMY = "boshiamy";
 export const IDB_KEY_ZHUYIN = "zhuyin_v3";
 export const IDB_OLD_KEYS = ["zhuyin", "zhuyin_v2"];
 export const IDB_KEY_CANGJIE = "cangjie_v2";
+export const IDB_KEY_WEAKNESS = "weakness_v1";
 
 export function openIndexedDB() {
   return new Promise((resolve, reject) => {
@@ -104,6 +105,23 @@ export async function removeTablesFromIDB(keys) {
     const store = db.transaction(IDB_STORE, "readwrite").objectStore(IDB_STORE);
     keys.forEach((key) => store.delete(key));
   } catch {}
+}
+
+// 讀出、修改、寫回在同一個交易內完成，同時開兩個分頁練習也不會互相蓋掉
+export async function updateTableInIDB(key, update) {
+  try {
+    const db = await openIndexedDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      const store = tx.objectStore(IDB_STORE);
+      const req = store.get(key);
+      req.onsuccess = () => store.put(update(req.result || null), key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+  } catch {
+    return false;
+  }
 }
 
 export async function fetchOrLoadCached(key, url) {

@@ -12,6 +12,7 @@ const CORE_ASSETS = [
   "js/cin-parser.js?v=d10df5d1f8",
   "js/storage.js?v=d10df5d1f8",
   "js/bottlenecks.js?v=d10df5d1f8",
+  "js/weakness.js?v=d10df5d1f8",
   "js/chart.js?v=d10df5d1f8",
   "js/keyboard.js?v=d10df5d1f8",
   "js/decomp-wheel.js?v=d10df5d1f8",

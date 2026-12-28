@@ -261,6 +261,12 @@
       <button id="closeStatsBtn" class="btn ghost small" type="button" aria-label="關閉統計視窗">✕</button>
     </div>
     <div id="statsOverview" class="stats-overview"></div>
+    <div class="weakness-head">
+      <div class="stats-section-title">弱點字</div>
+      <div id="weaknessTabs" class="weakness-tabs" role="group" aria-label="弱點字排序方式"></div>
+    </div>
+    <ol id="weaknessList" class="weakness-list"></ol>
+    <button id="practiceWeaknessBtn" class="btn small hidden" type="button">練這些字</button>
     <div class="stats-section-title">各模式個人最佳</div>
     <div id="statsBestGrid" class="stats-best-grid"></div>
     <div class="stats-section-title">最近練習紀錄</div>
@@ -270,11 +276,11 @@
     <div id="statsMsg" class="stats-msg hidden" role="status" aria-live="polite"></div>
     <div class="modal-actions stats-modal-foot">
       <div class="stats-transfer-actions">
-        <button id="exportStatsBtn" class="btn small" type="button" title="將個人最佳與練習紀錄匯出為 JSON 檔">匯出成績 (JSON)</button>
+        <button id="exportStatsBtn" class="btn small" type="button" title="將個人最佳、練習紀錄與弱點字匯出為 JSON 檔">匯出成績 (JSON)</button>
         <button id="importStatsBtn" class="btn small" type="button" title="匯入先前備份的成績 JSON 檔">匯入成績 (JSON)</button>
         <input type="file" id="statsFileInput" accept=".json,application/json" class="hidden-file-input" />
       </div>
-      <button id="resetStatsBtn" class="btn small danger" type="button" title="清除所有練習紀錄與個人最佳成績">🗑️ 刪除紀錄</button>
+      <button id="resetStatsBtn" class="btn small danger" type="button" title="清除所有練習紀錄、個人最佳成績與弱點字">🗑️ 刪除紀錄</button>
     </div>
   </div>
 </div>
