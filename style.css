@@ -213,10 +213,12 @@ html[data-theme="dark"] .mode-card.m-litigation_legal_docs{--card-accent:#fb923c
 html[data-theme="dark"] .mode-card.m-classical_texts{--card-accent:#f87171;--card-soft:rgba(248,113,113,.20)}
 html[data-theme="dark"] .mode-card.m-custom_text{--card-accent:#c084fc;--card-soft:rgba(192,132,252,.20)}
 .footer{margin-top:26px;color:var(--muted);font-size:13px;text-align:center}
-.footer-github{display:inline-flex;align-items:center;gap:5px;color:var(--accent);text-decoration:none;font-weight:600;transition:opacity .15s ease;text-underline-offset:3px}
+.footer-github{white-space:nowrap;color:var(--accent);text-decoration:none;font-weight:600;transition:opacity .15s ease;text-underline-offset:3px}
 .footer-github:hover{text-decoration:underline;opacity:.85}
 .footer-github:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-.footer-github-icon{flex:none;display:block}
+/* 文字共用同一條基線；圖示以大寫字高的中線置中。cap 直接取用字型的字高，換字型也不會歪；
+   取整數 px 是為了讓圖示和文字一起進位，否則頁面高度帶小數時會差 1px */
+.footer-github-icon{margin-right:5px;vertical-align:-3px;vertical-align:round(calc((1cap - 15px) / 2),1px)}
 code{background:var(--kbd-bg);color:var(--ink);padding:1px 6px;border-radius:6px;font-size:13px}
 .practice-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px}
 .practice-title{font-size:18px;font-weight:700}
