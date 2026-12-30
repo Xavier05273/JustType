@@ -439,6 +439,44 @@ class MobileAndCoreFixes(unittest.TestCase):
         page.wait_for_selector(".mode-card")
         self.assertEqual(page.evaluate("() => document.body.dataset.chatTheme"), "line")
 
+    def test_typing_indicator_differs_per_chat_theme(self):
+        page = self.open(**PHONE)
+
+        def pause_after_reply(segs):
+            """把對話換成 segs，送出第一句後停在等對方回覆的階段。"""
+            page.evaluate("""(segs) => {
+              startRound('life_situations');
+              const s = getState();
+              s.chatSegs = segs.map(([speaker, text]) => ({ speaker, text, isMe: speaker === '我' }));
+              s.lines = [segs[0][1]];
+              s.inputs = [''];
+            }""", segs)
+            page.wait_for_function("() => document.querySelector('.chat-draft')")
+            page.keyboard.insert_text(segs[0][1])
+            page.keyboard.press("Enter")
+            page.wait_for_function("""() => {
+              const s = getState();
+              if (s.animationPhase !== 'pause_brief') return false;
+              clearTimeout(s.animTimer);
+              return true;
+            }""")
+
+        shown = """() => ['.chat-typing', '.chat-typing-bar', '.chat-status .chat-dots'].filter((q) => {
+          const e = document.querySelector(q);
+          return e && e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
+        })"""
+        places = {"line": [], "messenger": [".chat-typing"], "instagram": [".chat-typing"],
+                  "telegram": [".chat-status .chat-dots"], "discord": [".chat-typing-bar"]}
+        pause_after_reply([["我", "在嗎？"], ["阿哲", "在喔。"]])
+        for theme, expected in places.items():
+            page.select_option("#chatThemeSelect", theme)
+            self.assertEqual(page.evaluate(shown), expected, theme)
+        # 對話已經結束（後面沒有對方的訊息）就不顯示
+        pause_after_reply([["我", "在嗎？"]])
+        for theme in places:
+            page.select_option("#chatThemeSelect", theme)
+            self.assertEqual(page.evaluate(shown), [], theme)
+
     def test_english_protection_keeps_target_english(self):
         page = self.open()
         self.start_custom(page, "使用AI工具，hello world 很方便VIP卡片")

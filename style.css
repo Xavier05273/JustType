@@ -590,9 +590,9 @@ body[data-chat-theme="telegram"] .chat-draft .chat-main{background:none;box-shad
 body[data-chat-theme="telegram"] .chat-msg:not(.chat-draft) .chat-bubble{background:none;box-shadow:none;padding-bottom:0}
 body[data-chat-theme="telegram"] .chat-meta{align-self:flex-end;display:flex;flex-direction:row-reverse;gap:4px;margin:0;padding:0 11px 5px}
 body[data-chat-theme="telegram"] .chat-read{color:var(--c-accent);font-family:system-ui,sans-serif;font-size:13px;letter-spacing:-.4em;padding-right:.4em}
-body[data-chat-theme="telegram"] .chat-typing{padding-bottom:12px!important}
 
 /* Discord：沒有泡泡，雙方都靠左，名稱旁邊接時間 */
+body[data-chat-theme="discord"] .chat-target{background:var(--c-bg)}
 body[data-chat-theme="discord"] .chat-body{gap:12px}
 body[data-chat-theme="discord"] .chat-msg{align-self:stretch;max-width:none;gap:12px}
 body[data-chat-theme="discord"] .chat-pic{display:flex;margin-top:2px}
@@ -603,7 +603,6 @@ body[data-chat-theme="discord"] .chat-meta{grid-area:1/2;margin:0}
 body[data-chat-theme="discord"] .chat-read{display:none}
 body[data-chat-theme="discord"] .chat-bubble{grid-column:1/-1;justify-self:start;padding:0;box-shadow:none;border-radius:8px}
 body[data-chat-theme="discord"] .chat-draft .chat-bubble{padding:5px 10px;margin-top:3px}
-body[data-chat-theme="discord"] .chat-typing{padding:8px 0}
 /* 入場：氣泡浮現 */
 @keyframes chatBubbleIn{
   from{opacity:0;transform:translateY(10px) scale(.94)}
@@ -612,12 +611,34 @@ body[data-chat-theme="discord"] .chat-typing{padding:8px 0}
 .chat-msg.msg-enter{animation:chatBubbleIn .45s cubic-bezier(.22,1,.36,1)}
 .chat-msg.chat-right.msg-enter{transform-origin:bottom right}
 .chat-msg.chat-left.msg-enter{transform-origin:bottom left}
-/* 對手輸入中：三個跳動點 */
-.chat-typing{display:inline-flex;gap:5px;align-items:center;padding:12px 16px}
-.chat-typing span{width:8px;height:8px;border-radius:50%;background:var(--c-soft);animation:chatDot 1.1s infinite}
-.chat-typing span:nth-child(2){animation-delay:.18s}
-.chat-typing span:nth-child(3){animation-delay:.36s}
-@keyframes chatDot{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}
+/* 對方輸入中：共用三個點，位置與動畫依各家軟體；LINE 沒有這個功能，所以不顯示 */
+.chat-typing,.chat-typing-bar,.chat-status .chat-dots{display:none}
+.chat-dots{display:inline-flex;gap:5px;align-items:center}
+.chat-dots i{width:8px;height:8px;border-radius:50%;background:var(--c-soft);animation:chatDotJump 1.1s infinite}
+.chat-dots i:nth-child(2){animation-delay:.18s}
+.chat-dots i:nth-child(3){animation-delay:.36s}
+@keyframes chatDotJump{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}
+@keyframes chatDotFade{0%,70%,100%{opacity:.25}35%{opacity:1}}
+@keyframes chatDotGrow{0%,70%,100%{transform:scale(.55);opacity:.5}35%{transform:scale(1);opacity:1}}
+/* Messenger：灰泡泡裡的點上下跳；Instagram：點原地輪流變亮 */
+body:is([data-chat-theme="messenger"],[data-chat-theme="instagram"]) .chat-typing{display:flex}
+body:is([data-chat-theme="messenger"],[data-chat-theme="instagram"]) .chat-typing .chat-pic{margin-bottom:0}
+.chat-typing .chat-bubble{display:flex;align-items:center;min-height:38px;padding:0 15px}
+body[data-chat-theme="instagram"] .chat-dots i{width:7px;height:7px;animation-name:chatDotFade}
+/* Telegram：名字下方的「上線中」換成「正在輸入」 */
+body[data-chat-theme="telegram"] .is-typing .chat-status{--c-status:"正在輸入";display:flex;align-items:center;gap:5px;color:var(--c-accent)}
+body[data-chat-theme="telegram"] .is-typing .chat-dots{display:inline-flex;gap:2px}
+body[data-chat-theme="telegram"] .chat-dots i{width:5px;height:5px;background:currentColor;animation-name:chatDotGrow}
+body[data-chat-theme="telegram"] .is-typing .chat-status::before{order:1}
+/* Discord：對話最下方一列「名字 正在輸入…」；平常也保留高度，畫面才不會跳動 */
+body[data-chat-theme="discord"] .chat-typing-bar{
+  display:flex;align-items:center;gap:8px;flex:none;height:26px;padding:0 16px 4px;visibility:hidden;
+  background:var(--c-bg);color:var(--c-in-ink);font-size:13px;line-height:1.4;letter-spacing:0;
+}
+body[data-chat-theme="discord"] .is-typing .chat-typing-bar{visibility:visible}
+body[data-chat-theme="discord"] .chat-dots{gap:3px}
+body[data-chat-theme="discord"] .chat-dots i{width:6px;height:6px;background:var(--c-name);animation-name:chatDotGrow}
+body.is-tiny[data-chat-theme="discord"] .chat-typing-bar{display:none}
 /* 生活情境題的輸入框做成聊天軟體的圓角列 */
 body[data-mode="life_situations"] .input-box input{border-radius:var(--c-input-radius)}
 body[data-mode="life_situations"] .hint-line{color:#4b5563}

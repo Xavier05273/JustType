@@ -1158,7 +1158,7 @@ function createPracticeInput() {
       const cur = Array.from(state.inputs[li] || "").length;
       if (isLife) {
         if (state.animationPhase !== ANIMATION_PHASE.USER_TYPING) {
-          if (state.animationPhase === ANIMATION_PHASE.PAUSE_BRIEF) hint("對方正在輸入…");
+          if (state.animationPhase === ANIMATION_PHASE.PAUSE_BRIEF) hint("等對方回覆…");
           else if (state.animationPhase === ANIMATION_PHASE.USER_SENT) hint("訊息送出中…");
           else hint("等對方氣泡出現…");
           return;
@@ -1192,6 +1192,8 @@ const CHAT_HEADER_ICONS = `<span class="chat-icons" aria-hidden="true">${[
   ["more", '<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3"/>'],
 ].map(([name, path]) => `<svg class="chat-icon-${name}" viewBox="0 0 24 24">${path}</svg>`).join("")}</span>`;
 
+const CHAT_DOTS = '<span class="chat-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+
 function renderPractice() {
   clearKeyError(onKeyboard, state);
   const box = $("#targetBox");
@@ -1207,7 +1209,7 @@ function renderPractice() {
     const who = opp ? opp.speaker : "對方";
     const header = document.createElement("div");
     header.className = "chat-header";
-    header.innerHTML = `<span class="chat-back">‹</span><span class="chat-avatar">${escapeHtml(who.slice(0, 1))}</span><span class="chat-title"><span class="chat-name">${escapeHtml(who)}</span><span class="chat-status"></span></span>${CHAT_HEADER_ICONS}`;
+    header.innerHTML = `<span class="chat-back">‹</span><span class="chat-avatar">${escapeHtml(who.slice(0, 1))}</span><span class="chat-title"><span class="chat-name">${escapeHtml(who)}</span><span class="chat-status">${CHAT_DOTS}</span></span>${CHAT_HEADER_ICONS}`;
     box.appendChild(header);
     const body = document.createElement("div");
     body.className = "chat-body";
@@ -1256,11 +1258,19 @@ function renderPractice() {
     if (phase === ANIMATION_PHASE.USER_TYPING && state.lineIdx < state.lines.length) {
       addUserMessage(state.lines[state.lineIdx], state.lineIdx, "chat-draft");
     }
-    if (phase === ANIMATION_PHASE.PAUSE_BRIEF) {
-      const bubble = el("chat-bubble chat-typing");
-      bubble.innerHTML = "<span></span><span></span><span></span>";
-      addMessage(false, who, bubble, "", false);
+    // 「輸入中」各家位置不同：泡泡、標題列或最下方一列都放好，由樣式決定顯示哪一種（LINE 沒有這個功能）。
+    // 後面沒有對方的訊息時不顯示。
+    const next = segs[visible];
+    const typing = phase === ANIMATION_PHASE.PAUSE_BRIEF && next && !next.isMe;
+    box.classList.toggle("is-typing", !!typing);
+    if (typing) {
+      const bubble = el("chat-bubble");
+      bubble.innerHTML = CHAT_DOTS;
+      addMessage(false, who, bubble, "chat-typing", false);
     }
+    const typingBar = el("chat-typing-bar");
+    typingBar.innerHTML = `${CHAT_DOTS}<span><b>${escapeHtml(who)}</b> 正在輸入…</span>`;
+    box.appendChild(typingBar);
     body.scrollTop = body.scrollHeight;
   } else {
     box.className = "target-box";
