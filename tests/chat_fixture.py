@@ -21,9 +21,9 @@ CHAT_QUESTIONS = [
 
 
 def use_chat_questions(page, questions=CHAT_QUESTIONS):
-    """page.goto 之前呼叫：把生活情境題換成 questions，其他題庫不變。"""
+    """page.goto 之前呼叫：把生活情境題新版（Beta）換成 questions，其他題庫不變。"""
     with open(DATA_FILE, encoding="utf-8") as f:
         data = json.load(f)
-    data["life_situations"] = {"texts": questions}
+    data["life_stories"] = {"texts": questions}
     body = json.dumps(data, ensure_ascii=False)
     page.route("**/data/data.json*", lambda route: route.fulfill(body=body, content_type="application/json"))

@@ -87,6 +87,7 @@ const WEAKNESS_TOP = 10; // 統計視窗列出的字數，也是一次練習的�
 const backHomeBtn = $("#backHomeBtn");
 const changeCustomTextBtn = $("#changeCustomTextBtn");
 const customTextOverlay = $("#customTextOverlay");
+const chatVersionOverlay = $("#chatVersionOverlay");
 const closeCustomTextBtn = $("#closeCustomTextBtn");
 const cancelCustomBtn = $("#cancelCustomBtn");
 const startCustomBtn = $("#startCustomBtn");
@@ -171,6 +172,39 @@ function effectiveStats(totalTyped, totalCorrect, rawSec, totalKeys) {
 }
 
 // ---- 生活情境題回合排程 ----
+// life_situations 是舊版（40 題 LINE 對話），life_stories 是新版 Beta（可選回覆的劇情）
+function isChatMode(modeKey) {
+  return modeKey === "life_situations" || modeKey === "life_stories";
+}
+
+function isChatBeta() {
+  return state.modeKey === "life_stories";
+}
+
+// 舊版流程維持 Beta 推出前的樣子；新版轉正後，這三個函數與 isChatBeta 的判斷可以整段刪除
+function oldOpponentEnter() {
+  const next = state.chatSegs[state.chatVisible];
+  if (!next || next.isMe) return oldUserTyping();
+  state.chatVisible++;
+  lifePhase(ANIMATION_PHASE.OPPONENT_ENTERING);
+  lifeSchedule(oldUserTyping, 1000);
+}
+
+function oldUserTyping() {
+  if (state.lineIdx >= state.lines.length) lifeCompleted();
+  else lifeUserTyping();
+}
+
+function oldUserSent() {
+  state.chatVisible++;
+  state.lineIdx++;
+  lifePhase(ANIMATION_PHASE.USER_SENT);
+  lifeSchedule(() => {
+    lifePhase(ANIMATION_PHASE.PAUSE_BRIEF);
+    lifeSchedule(oldOpponentEnter, 1300);
+  }, 1100);
+}
+
 function lifeSchedule(fn, ms) {
   if (state.animTimer) clearTimeout(state.animTimer);
   state.animTimer = setTimeout(() => {
@@ -181,9 +215,9 @@ function lifeSchedule(fn, ms) {
 }
 
 function lifeKick() {
-  if (!state || state.modeKey !== "life_situations") return;
+  if (!state || !isChatMode(state.modeKey)) return;
   lifePhase(ANIMATION_PHASE.IDLE);
-  lifeSchedule(lifeNext, 700);
+  lifeSchedule(isChatBeta() ? lifeNext : oldOpponentEnter, 700);
 }
 
 function lifePhase(phase) {
@@ -238,6 +272,7 @@ function lifeTrySend() {
 }
 
 function lifeUserSent() {
+  if (!isChatBeta()) return oldUserSent();
   state.chatVisible++;
   state.lineIdx++;
   const next = state.chatSegs[state.chatVisible];
@@ -458,6 +493,7 @@ function renderHome() {
   if (carouselDots) carouselDots.innerHTML = "";
   const cards = [];
   MODES.forEach((m, idx) => {
+    if (m.hidden) return;
     const isCustom = m.key === "custom_text";
     const items = (DATA[m.dataKey] && DATA[m.dataKey].texts) || [];
     const b = best[m.key];
@@ -627,6 +663,11 @@ function onCardClicked(idx) {
         return;
       }
     }
+    if (modeKey === "life_situations") {
+      chatVersionOverlay.classList.remove("hidden");
+      $("#chatVersionNew").focus();
+      return;
+    }
     startRound(modeKey);
   } else {
     setCarouselTarget(idx);
@@ -742,7 +783,7 @@ function showHome() {
   document.body.classList.remove("is-practicing");
   homeView.classList.remove("hidden");
   stopTimer();
-  const practiced = state ? MODES.findIndex((m) => m.key === state.modeKey) : -1;
+  const practiced = state ? MODES.findIndex((m) => m.key === (isChatMode(state.modeKey) ? "life_situations" : state.modeKey)) : -1;
   if (carousel && practiced >= 0) carousel.selected = practiced;
   renderHome();
 }
@@ -850,7 +891,7 @@ function startRound(modeKey) {
 
   let lines;
   let chat = null;
-  if (modeKey === "life_situations") {
+  if (isChatMode(modeKey)) {
     chat = buildChatState(item);
     lines = replyLines(chat.chatSegs);
   } else {
@@ -910,7 +951,7 @@ function startRound(modeKey) {
     autoNextTimer: null,
     animTimer: null,
   };
-  if (modeKey === "life_situations") {
+  if (isChatMode(modeKey)) {
     Object.assign(state, chat);
     state.animationPhase = ANIMATION_PHASE.IDLE;
     // 先載入圖片，劇情走到時才不會空一塊
@@ -918,9 +959,11 @@ function startRound(modeKey) {
   }
 
   document.body.dataset.mode = modeKey;
+  document.body.dataset.chatTheme = modeKey === "life_stories" ? chatThemeSelect.value : "line"; // 舊版只有 LINE
   let titleText = mode ? mode.title : (isBottlenecks ? "卡鍵專項" : modeKey);
-  if (modeKey === "life_situations") {
-    titleText = mode.title; // 篇名會透露劇情，不顯示
+  if (isChatMode(modeKey)) {
+    // 新版的篇名會透露劇情，不顯示
+    titleText = modeKey === "life_stories" ? "新版 Beta" : `${mode.title} · LINE 對話`;
   } else if (isCustom && item.title && item.title !== mode.title) {
     titleText = `${mode.title} · ${item.title}`;
   } else if (isBottlenecks) {
@@ -933,7 +976,7 @@ function startRound(modeKey) {
   focusCurrent();
   setHintDefault();
   updateHud();
-  if (modeKey === "life_situations") {
+  if (isChatMode(modeKey)) {
     lifeKick();
   }
 }
@@ -941,13 +984,13 @@ function startRound(modeKey) {
 // 這段時間不接受輸入，但保留焦點讓手機鍵盤維持開啟
 function isInputLocked() {
   if (!state || state.finished) return true;
-  return state.modeKey === "life_situations" && state.animationPhase !== ANIMATION_PHASE.USER_TYPING;
+  return isChatMode(state.modeKey) && state.animationPhase !== ANIMATION_PHASE.USER_TYPING;
 }
 
 function syncInputState() {
   const inp = state && state.currentInputEl;
   if (!inp) return;
-  const isChat = state.modeKey === "life_situations";
+  const isChat = isChatMode(state.modeKey);
   const li = state.lineIdx || 0;
   const active = li < (state.lines ? state.lines.length : 1) && !state.finished;
   const lifeActive = !isChat || state.animationPhase === ANIMATION_PHASE.USER_TYPING;
@@ -961,6 +1004,7 @@ function syncInputState() {
     const phone = PHONE_QUERY.matches;
     if (state.animationPhase === ANIMATION_PHASE.COMPLETED || state.finished) inp.placeholder = "（已完成）";
     else if (state.animationPhase === ANIMATION_PHASE.CHOOSING) inp.placeholder = phone ? "選一句回覆" : "選一句回覆（↑↓ 再按 Enter）";
+    else if (lifeActive && !isChatBeta()) inp.placeholder = phone ? "輸入訊息…（打對整句自動送出）" : "輸入訊息…（打滿按 Enter 送出）";
     else if (lifeActive) inp.placeholder = phone ? "輸入訊息" : "輸入訊息，打完按 Enter";
     else inp.placeholder = "等對方回覆…";
     // 等對方回覆時不停用輸入框：停用會讓手機鍵盤收起，改由 isInputLocked() 擋下輸入
@@ -1044,7 +1088,7 @@ function createPracticeInput() {
     maybeFinish();
     const enterCommit = state.enterCommitAt && Date.now() - state.enterCommitAt < 500;
     state.enterCommitAt = null;
-    if (enterCommit && !state.finished && state.lineIdx === li && state.modeKey !== "life_situations" &&
+    if (enterCommit && !state.finished && state.lineIdx === li && !isChatMode(state.modeKey) &&
         Array.from(state.inputs[li] || "").length < Array.from(state.lines[li] || "").length) {
       collapseTypedInput(li, inp);
     }
@@ -1227,7 +1271,7 @@ function createPracticeInput() {
         state.enterCommitAt = Date.now();
         return;
       }
-      const isLife = state.modeKey === "life_situations";
+      const isLife = isChatMode(state.modeKey);
       const targetLen = Array.from(state.lines[li] || "").length;
       const cur = Array.from(state.inputs[li] || "").length;
       if (isLife) {
@@ -1264,7 +1308,7 @@ function renderPractice() {
   const box = $("#targetBox");
   box.innerHTML = "";
 
-  const isChat = state.modeKey === "life_situations";
+  const isChat = isChatMode(state.modeKey);
   if (isChat) {
     box.className = "target-box chat-target";
     const now = new Date();
@@ -1276,7 +1320,7 @@ function renderPractice() {
     box.classList.toggle("is-group", !!group);
     const header = document.createElement("div");
     header.className = "chat-header";
-    header.innerHTML = `<span class="chat-back">‹</span><span class="chat-avatar">${escapeHtml(who.slice(0, 1))}</span><span class="chat-title"><span class="chat-name">${escapeHtml(who)}</span><span class="chat-status">${CHAT_DOTS}</span></span>${CHAT_HEADER_ICONS}`;
+    header.innerHTML = `<span class="chat-back">‹</span><span class="chat-avatar">${escapeHtml(who.slice(0, 1))}</span><span class="chat-title"><span class="chat-name">${escapeHtml(who)}</span><span class="chat-status">${CHAT_DOTS}</span></span>${isChatBeta() ? CHAT_HEADER_ICONS : '<span class="chat-icons">☎ ▸</span>'}`;
     box.appendChild(header);
     const body = document.createElement("div");
     body.className = "chat-body";
@@ -1318,7 +1362,7 @@ function renderPractice() {
     for (let si = 0; si < visible && si < segs.length; si++) {
       const seg = segs[si];
       const entering = si === visible - 1 && (phase === ANIMATION_PHASE.OPPONENT_ENTERING || phase === ANIMATION_PHASE.USER_SENT ||
-        (phase === ANIMATION_PHASE.USER_TYPING && seg.isMe));
+        (phase === ANIMATION_PHASE.USER_TYPING && seg.isMe && isChatBeta()));
       const cls = entering ? "msg-enter" : "";
       if (seg.isMe) {
         addUserMessage(seg.text, lineOf[si], cls, seg.unread);
@@ -1339,7 +1383,7 @@ function renderPractice() {
     }
     // 「輸入中」各家位置不同：泡泡、標題列或最下方一列都放好，由樣式決定顯示哪一種（LINE 沒有這個功能）。
     const typing = phase === ANIMATION_PHASE.PAUSE_BRIEF;
-    const typist = typing ? segs[visible].speaker : who;
+    const typist = typing && segs[visible] ? segs[visible].speaker : who;
     box.classList.toggle("is-typing", typing);
     if (typing) {
       const bubble = el("chat-bubble");
@@ -2011,7 +2055,7 @@ function autoSubmitTyped() {
   const target = Array.from(state.lines[li] || "");
   if (!inp || !inp.value || full.length > target.length) return;
   if (!full.every((ch, i) => norm(ch) === norm(target[i]))) return;
-  if (state.modeKey === "life_situations") {
+  if (isChatMode(state.modeKey)) {
     if (full.length === target.length) lifeUserSent();
     return;
   }
@@ -2054,7 +2098,7 @@ function keepCurrentRowOnTop(box) {
 
 function paint() {
   if (!state) return;
-  const isChat = state.modeKey === "life_situations";
+  const isChat = isChatMode(state.modeKey);
   const box = document.getElementById("targetBox");
 
   let totalChars = 0;
@@ -2207,7 +2251,7 @@ function maybeFinish() {
   if (state.finished) return;
   // 組字（preedit / composition）中：不前進、不結束，等確定後 compositionend 再評估
   if (state.composing) return;
-  const isChat = state.modeKey === "life_situations";
+  const isChat = isChatMode(state.modeKey);
   if (isChat) {
     if (state.animationPhase === ANIMATION_PHASE.COMPLETED) {
       finishRound();
@@ -2569,6 +2613,7 @@ function updateInert() {
     document.getElementById("resultOverlay"),
     document.getElementById("statsOverlay"),
     document.getElementById("customTextOverlay"),
+    chatVersionOverlay,
     document.getElementById("boshiamyImportOverlay")
   ];
   const anyOpen = overlays.some((o) => o && !o.classList.contains("hidden"));
@@ -2586,6 +2631,7 @@ function initModalInertObserver() {
     document.getElementById("resultOverlay"),
     document.getElementById("statsOverlay"),
     document.getElementById("customTextOverlay"),
+    chatVersionOverlay,
     document.getElementById("boshiamyImportOverlay")
   ];
   if (typeof MutationObserver !== "undefined") {
@@ -3166,6 +3212,10 @@ function bindGlobal() {
         closeBoshiamyModal();
         return;
       }
+      if (!chatVersionOverlay.classList.contains("hidden")) {
+        chatVersionOverlay.classList.add("hidden");
+        return;
+      }
       if (customTextOverlay && !customTextOverlay.classList.contains("hidden")) {
         closeCustomTextModal();
         return;
@@ -3398,6 +3448,18 @@ function bindGlobal() {
       onLayoutChanged(e.target.value);
     });
   }
+
+  const closeChatVersion = () => chatVersionOverlay.classList.add("hidden");
+  [["#chatVersionNew", "life_stories"], ["#chatVersionOld", "life_situations"]].forEach(([id, modeKey]) => {
+    $(id).addEventListener("click", () => {
+      closeChatVersion();
+      startRound(modeKey);
+    });
+  });
+  $("#closeChatVersionBtn").addEventListener("click", closeChatVersion);
+  chatVersionOverlay.addEventListener("click", (e) => {
+    if (e.target === chatVersionOverlay) closeChatVersion();
+  });
 
   const sendBtn = $("#chatSendBtn");
   // 保留輸入框焦點，手機鍵盤才不會收起

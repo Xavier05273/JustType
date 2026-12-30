@@ -202,7 +202,7 @@ class MobileAndCoreFixes(unittest.TestCase):
         page.wait_for_function("() => !getState().finished")
         same = "() => window.firstInput === document.activeElement && !window.firstInput.disabled"
         self.assertTrue(page.evaluate(same))
-        page.evaluate("() => startRound('life_situations')")
+        page.evaluate("() => startRound('life_stories')")
         self.assertTrue(page.evaluate(same))
         page.keyboard.insert_text("等待中")
         self.assertEqual(page.input_value("#inputBox input"), "")
@@ -291,7 +291,7 @@ class MobileAndCoreFixes(unittest.TestCase):
         modes = page.evaluate("() => [...document.querySelectorAll('.mode-card')].map((c) => c.dataset.modeKey)")
         self.assertIn("words", modes)
         for mode in modes:
-            if mode in ("life_situations", "custom_text"):
+            if mode in ("life_situations", "life_stories", "custom_text"):
                 continue
             with self.subTest(mode=mode):
                 page.evaluate("m => startRound(m)", mode)
@@ -305,7 +305,7 @@ class MobileAndCoreFixes(unittest.TestCase):
 
     def test_phone_sends_correct_chat_message_without_enter(self):
         page = self.open(**PHONE)
-        page.evaluate("() => startRound('life_situations')")
+        page.evaluate("() => startRound('life_stories')")
         page.wait_for_function("() => document.querySelector('.chat-draft')")
         text = page.locator(".chat-draft .chat-bubble").text_content()
         self.compose(page, ["ㄅ"], text[:-1])
@@ -397,7 +397,7 @@ class MobileAndCoreFixes(unittest.TestCase):
 
     def test_long_chat_reply_stays_visible(self):
         page = self.open(**PHONE)
-        page.evaluate("() => startRound('life_situations')")
+        page.evaluate("() => startRound('life_stories')")
         page.wait_for_function("() => document.querySelector('.chat-draft')")
         page.set_viewport_size({"width": 390, "height": 330})
         # 拉長目前這句，確認超過兩行時正在打的字仍在畫面內
@@ -419,7 +419,7 @@ class MobileAndCoreFixes(unittest.TestCase):
         select = page.locator("#chatThemeSelect")
         page.evaluate("() => startRound('words')")
         self.assertFalse(select.is_visible(), "其他題型不顯示聊天主題選單")
-        page.evaluate("() => startRound('life_situations')")
+        page.evaluate("() => startRound('life_stories')")
         self.assertEqual(select.input_value(), "line")
         page.wait_for_function("() => document.querySelector('.chat-draft')")
         page.keyboard.insert_text(page.locator(".chat-draft .char.current").text_content())
@@ -461,7 +461,7 @@ class MobileAndCoreFixes(unittest.TestCase):
         page = self.open(chat_questions=story)
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.evaluate("() => startRound('life_situations')")
+        page.evaluate("() => startRound('life_stories')")
         self.send_draft(page, "在嗎")
         self.send_draft(page, "回我一下")  # 自己連講兩句，不必等對方
         page.wait_for_selector(".chat-choice", timeout=12000)
@@ -498,7 +498,7 @@ class MobileAndCoreFixes(unittest.TestCase):
         send = page.locator("#chatSendBtn")
         page.evaluate("() => startRound('words')")
         self.assertFalse(send.is_visible(), "其他題型沒有送出鍵")
-        page.evaluate("() => startRound('life_situations')")
+        page.evaluate("() => startRound('life_stories')")
         page.wait_for_selector(".chat-draft")
         box, bar = (page.locator(q).bounding_box() for q in ("#targetBox", "#inputBox"))
         self.assertAlmostEqual(box["y"] + box["height"], bar["y"], delta=1, msg="輸入列要接在聊天視窗下方")
@@ -516,20 +516,62 @@ class MobileAndCoreFixes(unittest.TestCase):
 
     def test_mode_without_questions_cannot_start(self):
         page = self.open(chat_questions=[])
-        errors = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        card = page.locator('.mode-card[data-mode-key="life_situations"]')
-        self.assertIn("題目準備中", card.text_content())
-        card.evaluate("el => { el.click(); el.click(); }")
-        page.evaluate("() => startRound('life_situations')")
+        page.evaluate("() => startRound('life_stories')")
         self.assertTrue(page.locator("#homeView").is_visible())
         page.evaluate("() => startRound('words')")
         self.assertTrue(page.locator("#practiceView").is_visible())
+
+    def test_choose_chat_version(self):
+        page = self.open(**PHONE)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        self.assertEqual(page.locator(".mode-card").count(), 10, "Beta 不另外佔一張卡")
+        page.select_option("#chatThemeSelect", "discord", force=True)
+        overlay = page.locator("#chatVersionOverlay")
+        card = page.locator('.mode-card[data-mode-key="life_situations"]')
+        self.assertIn("40 題", card.text_content())
+
+        def open_dialog():
+            page.locator(".carousel-dot").nth(4).tap()
+            page.wait_for_function("() => document.querySelector('.mode-card.m-life_situations.is-center')")
+            page.wait_for_timeout(600)
+            card.tap()
+            self.assertTrue(overlay.is_visible())
+
+        open_dialog()
+        page.keyboard.press("Escape")
+        self.assertFalse(overlay.is_visible())
+        self.assertTrue(page.locator("#homeView").is_visible())
+
+        open_dialog()
+        page.locator("#chatVersionOld").tap()
+        page.wait_for_selector(".chat-draft")
+        look = "() => [getState().modeKey, document.body.dataset.chatTheme]"
+        self.assertEqual(page.evaluate(look), ["life_situations", "line"], "舊版固定 LINE")
+        self.assertFalse(page.locator("#chatThemeSelect").is_visible())
+        self.assertFalse(page.locator("#chatSendBtn").is_visible())
+
+        page.locator("#backHomeBtn").tap()
+        self.assertTrue(page.locator("#homeView").is_visible())
+        open_dialog()
+        page.locator("#chatVersionNew").tap()
+        page.wait_for_selector(".chat-draft")
+        self.assertEqual(page.evaluate(look), ["life_stories", "discord"])
+        self.assertTrue(page.locator("#chatSendBtn").is_visible())
         self.assertEqual(errors, [])
+
+    def test_old_chat_version_plays_to_the_end(self):
+        page = self.open()
+        page.evaluate("() => startRound('life_situations')")
+        for i in range(2):
+            page.wait_for_function("i => getState().lineIdx === i && document.querySelector('.chat-draft')", arg=i)
+            page.keyboard.insert_text(page.locator(".chat-draft .chat-bubble").text_content())
+            page.keyboard.press("Enter")
+        page.wait_for_selector("#resultOverlay:not(.hidden)", timeout=10000)
 
     def test_typing_indicator_differs_per_chat_theme(self):
         page = self.open(**PHONE)
-        page.evaluate("() => startRound('life_situations')")
+        page.evaluate("() => startRound('life_stories')")
         page.wait_for_function("() => document.querySelector('.chat-draft')")
         page.keyboard.insert_text(page.locator(".chat-draft .chat-bubble").text_content())
         page.keyboard.press("Enter")

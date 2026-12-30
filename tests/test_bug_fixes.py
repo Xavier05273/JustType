@@ -2,7 +2,6 @@ import unittest
 import subprocess
 import time
 import os
-from chat_fixture import use_chat_questions
 from playwright.sync_api import sync_playwright
 
 class TestBugFixes(unittest.TestCase):
@@ -15,8 +14,7 @@ class TestBugFixes(unittest.TestCase):
         try:
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
-                page = browser.new_page(service_workers="block")
-                use_chat_questions(page)
+                page = browser.new_page()
                 page.goto(f"http://127.0.0.1:{port}/")
 
                 # 等待主程式與資料初始化完成

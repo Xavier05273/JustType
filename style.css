@@ -27,7 +27,7 @@ body[data-mode="sentences"]{--accent:#059669;--current-bg:#d1fae5;--current-bord
 body[data-mode="articles_punct"]{--accent:#7c3aed;--current-bg:#ede9fe;--current-border:#c4b5fd;--active-line-bg:rgba(124,58,237,.08)}
 body[data-mode="long_articles"]{--accent:#d97706;--current-bg:#fef3c7;--current-border:#fcd34d;--active-line-bg:rgba(217,119,6,.08)}
 body[data-mode="mixed_zh_en"]{--accent:#0891b2;--current-bg:#cffafe;--current-border:#67e8f9;--active-line-bg:rgba(8,145,178,.08)}
-body[data-mode="life_situations"]{--accent:#db2777;--current-bg:#fce7f3;--current-border:#f9a8d4;--active-line-bg:rgba(219,39,119,.08)}
+body:is([data-mode="life_situations"],[data-mode="life_stories"]){--accent:#db2777;--current-bg:#fce7f3;--current-border:#f9a8d4;--active-line-bg:rgba(219,39,119,.08)}
 body[data-mode="general_legal_docs"]{--accent:#475569;--current-bg:#e2e8f0;--current-border:#94a3b8;--active-line-bg:rgba(71,85,105,.08)}
 body[data-mode="litigation_legal_docs"]{--accent:#c2410c;--current-bg:#ffedd5;--current-border:#fdba74;--active-line-bg:rgba(194,65,12,.08)}
 body[data-mode="classical_texts"]{--accent:#b91c1c;--current-bg:#fee2e2;--current-border:#fca5a5;--active-line-bg:rgba(185,28,28,.08)}
@@ -39,7 +39,7 @@ html[data-theme="dark"] body[data-mode="sentences"]{--accent:#34d399;--current-b
 html[data-theme="dark"] body[data-mode="articles_punct"]{--accent:#a78bfa;--current-bg:#2e1065;--current-border:#7c3aed;--active-line-bg:rgba(167,139,250,.16)}
 html[data-theme="dark"] body[data-mode="long_articles"]{--accent:#fbbf24;--current-bg:#422006;--current-border:#b45309;--active-line-bg:rgba(251,191,36,.16)}
 html[data-theme="dark"] body[data-mode="mixed_zh_en"]{--accent:#22d3ee;--current-bg:#083344;--current-border:#0e7490;--active-line-bg:rgba(34,211,238,.16)}
-html[data-theme="dark"] body[data-mode="life_situations"]{--accent:#f472b6;--current-bg:#500724;--current-border:#be185d;--active-line-bg:rgba(244,114,182,.16)}
+html[data-theme="dark"] body:is([data-mode="life_situations"],[data-mode="life_stories"]){--accent:#f472b6;--current-bg:#500724;--current-border:#be185d;--active-line-bg:rgba(244,114,182,.16)}
 html[data-theme="dark"] body[data-mode="general_legal_docs"]{--accent:#94a3b8;--current-bg:#1e293b;--current-border:#475569;--active-line-bg:rgba(148,163,184,.16)}
 html[data-theme="dark"] body[data-mode="litigation_legal_docs"]{--accent:#fb923c;--current-bg:#431407;--current-border:#c2410c;--active-line-bg:rgba(251,146,60,.16)}
 html[data-theme="dark"] body[data-mode="classical_texts"]{--accent:#f87171;--current-bg:#450a0a;--current-border:#b91c1c;--active-line-bg:rgba(248,113,113,.16)}
@@ -463,7 +463,7 @@ body[data-mode="bottlenecks"] .char{display:inline-block;margin-right:.45em}
   display:none;padding:7px 10px;border:1px solid var(--line);border-radius:10px;
   background:var(--panel);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer;
 }
-body[data-mode="life_situations"] .chat-theme-select{display:block}
+body[data-mode="life_stories"] .chat-theme-select{display:block}
 
 /* LINE（預設） */
 body{
@@ -548,9 +548,14 @@ html[data-theme="dark"] body[data-chat-theme="telegram"]{
 }
 
 .chat-target{padding:0;overflow:hidden;min-height:0;display:flex;flex-direction:column;flex:none;width:100%;max-width:680px;margin:0 auto}
-/* 高度固定，訊息在裡面捲動，輸入列才不會隨對話跳動 */
-#practiceView .chat-target{height:clamp(260px, calc(100dvh - 340px), 620px)}
-#practiceView.onkb-on .chat-target{height:max(260px, calc(100dvh - var(--kb-h) - var(--kb-other)))}
+/* 舊版：維持 Beta 推出前的樣子 */
+#practiceView .chat-target{height:auto;max-height:calc(2 * calc(var(--font-size) * 1.7 + 18px) + 62px + 32px + 54px)}
+body[data-mode="life_situations"] .chat-icons{display:block;color:#3f3f3f;letter-spacing:2px}
+body[data-mode="life_situations"] .input-box{margin-top:8px}
+body[data-mode="life_situations"] .input-box input{border-radius:999px}
+/* 新版：高度固定，訊息在裡面捲動，輸入列才不會隨對話跳動 */
+body[data-mode="life_stories"] #practiceView .chat-target{height:clamp(260px, calc(100dvh - 340px), 620px);max-height:none}
+body[data-mode="life_stories"] #practiceView.onkb-on .chat-target{height:max(260px, calc(100dvh - var(--kb-h) - var(--kb-other)))}
 .chat-header{
   display:flex;align-items:center;gap:10px;padding:10px 14px;letter-spacing:0;line-height:1.35;flex:none;
   font-size:15px;font-weight:700;background:var(--c-head);color:var(--c-head-ink);border-bottom:1px solid var(--c-line);
@@ -672,32 +677,32 @@ body[data-chat-theme="chatgpt"] .chat-left .chat-bubble{padding:0}
 /* 輸入列：接在聊天視窗正下方，看起來是同一個視窗。
    #inputBox 不搬進 #targetBox，因為移動輸入框會失去焦點、手機鍵盤會收起。 */
 .chat-attach,.chat-send{display:none}
-body[data-mode="life_situations"] .chat-target{border-bottom:0;border-radius:var(--radius) var(--radius) 0 0}
-body[data-mode="life_situations"] #practiceView .input-box{
+body[data-mode="life_stories"] .chat-target{border-bottom:0;border-radius:var(--radius) var(--radius) 0 0}
+body[data-mode="life_stories"] #practiceView .input-box{
   flex-direction:row;align-items:center;gap:8px;width:100%;max-width:680px;margin:0 auto;padding:8px 10px;
   background:var(--c-bar,var(--c-head));border:1px solid var(--line);border-top-color:var(--c-line);
   border-radius:0 0 var(--radius) var(--radius);
 }
-body[data-mode="life_situations"] #practiceView .input-box input{
+body[data-mode="life_stories"] #practiceView .input-box input{
   flex:1;width:auto;min-width:0;padding:5px 14px;border-color:transparent;border-radius:var(--c-input-radius);
   background:var(--c-field);color:var(--c-head-ink);
 }
-body[data-mode="life_situations"] .input-box input::placeholder{color:var(--c-soft);opacity:.75;font-size:16px}
-body[data-mode="life_situations"] :is(.chat-attach,.chat-send){
+body[data-mode="life_stories"] .input-box input::placeholder{color:var(--c-soft);opacity:.75;font-size:16px}
+body[data-mode="life_stories"] :is(.chat-attach,.chat-send){
   display:flex;align-items:center;justify-content:center;flex:none;height:40px;padding:0;border:0;background:none;color:var(--c-soft);
 }
 .chat-attach svg,.chat-send svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .chat-send .chat-send-plane{fill:currentColor;stroke:none}
 .chat-send{width:40px;border-radius:50%;cursor:pointer}
-body[data-mode="life_situations"] .chat-send{opacity:.45}
-body[data-mode="life_situations"] .can-send .chat-send{opacity:1;color:var(--c-send,var(--c-accent))}
+body[data-mode="life_stories"] .chat-send{opacity:.45}
+body[data-mode="life_stories"] .can-send .chat-send{opacity:1;color:var(--c-send,var(--c-accent))}
 .chat-attach-clip,.chat-send-arrow{display:none}
 body[data-chat-theme="telegram"] .chat-attach-plus{display:none}
 body[data-chat-theme="telegram"] .chat-attach-clip{display:block}
 /* ChatGPT：整列是一個圓角框，右邊是圓形的向上箭頭 */
 body[data-chat-theme="chatgpt"] .chat-send-plane{display:none}
 body[data-chat-theme="chatgpt"] .chat-send-arrow{display:block;width:20px;height:20px;stroke:var(--c-bg);stroke-width:2.4}
-body[data-mode="life_situations"][data-chat-theme="chatgpt"] #practiceView .chat-send{width:34px;height:34px;background:var(--c-head-ink)}
+body[data-mode="life_stories"][data-chat-theme="chatgpt"] #practiceView .chat-send{width:34px;height:34px;background:var(--c-head-ink)}
 
 /* 入場：氣泡浮現 */
 @keyframes chatBubbleIn{
@@ -720,6 +725,9 @@ body[data-chat-theme="chatgpt"] .chat-left.msg-enter .chat-bubble{animation:chat
 @keyframes chatDotJump{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-5px);opacity:1}}
 @keyframes chatDotFade{0%,70%,100%{opacity:.25}35%{opacity:1}}
 @keyframes chatDotGrow{0%,70%,100%{transform:scale(.55);opacity:.5}35%{transform:scale(1);opacity:1}}
+/* 舊版的 LINE 一直都有三個點，保留 */
+body[data-mode="life_situations"] .chat-typing{display:flex}
+body[data-mode="life_situations"] .chat-typing .chat-speaker{display:none}
 /* Messenger：灰泡泡裡的點上下跳；Instagram：點原地輪流變亮 */
 body:is([data-chat-theme="messenger"],[data-chat-theme="instagram"]) .chat-typing{display:flex}
 body:is([data-chat-theme="messenger"],[data-chat-theme="instagram"]) .chat-typing .chat-pic{margin-bottom:0}
@@ -743,7 +751,7 @@ body.is-tiny[data-chat-theme="discord"] .chat-typing-bar{display:none}
 body[data-chat-theme="chatgpt"] .chat-typing{display:flex}
 body[data-chat-theme="chatgpt"] .chat-typing .chat-speaker,body[data-chat-theme="chatgpt"] .chat-dots i+i{display:none}
 body[data-chat-theme="chatgpt"] .chat-dots i{width:14px;height:14px;animation-name:chatDotGrow}
-body[data-mode="life_situations"] .hint-line{color:#4b5563}
+body:is([data-mode="life_situations"],[data-mode="life_stories"]) .hint-line{color:#4b5563}
 .input-box{margin-top:14px;display:flex;flex-direction:column;gap:10px}
 .input-box input{
   width:100%;padding:12px 14px;font-size:var(--font-size);border-radius:10px;border:2px solid var(--line);
@@ -880,7 +888,7 @@ body[data-mode="life_situations"] .hint-line{color:#4b5563}
   #practiceView.onkb-on .on-kb-row{gap:2px}
   #practiceView.onkb-on #onKeyboardWrap .on-kb-key{height:34px}
 }
-body[data-mode="life_situations"] .on-kb-wrap{margin-top:10px}
+body:is([data-mode="life_situations"],[data-mode="life_stories"]) .on-kb-wrap{margin-top:10px}
 @media (max-height:900px){
   .container{padding-top:12px}
   .on-kb{gap:3px}
@@ -1762,7 +1770,8 @@ html[data-theme="light"] .tooltip-decomp {
     flex:0 1 auto;min-height:60px;max-height:calc(var(--font-size) * 1.8 * 4 + 22px);padding:8px 10px;line-height:1.8;
     overflow-y:auto;overscroll-behavior:contain;
   }
-  #practiceView .chat-target,#practiceView.onkb-on .chat-target{flex:1 1 0;height:auto;min-height:120px}
+  #practiceView .chat-target{flex:0 1 auto;min-height:120px;max-height:none}
+  body[data-mode="life_stories"] #practiceView .chat-target,body[data-mode="life_stories"] #practiceView.onkb-on .chat-target{flex:1 1 0;height:auto;min-height:120px}
   #practiceView .chat-theme-select{font-size:16px;font-weight:400;min-height:40px;padding:7px 2px 7px 8px}
   #practiceView .chat-header{padding:4px 12px}
   #practiceView .chat-pic{width:28px;height:28px;font-size:13px}
@@ -1803,9 +1812,20 @@ html[data-theme="light"] .tooltip-decomp {
   body.is-tiny #practiceView{padding-top:4px;padding-bottom:4px}
   body.is-tiny #practiceView .cangjie-bar:not(:focus-within),body.is-tiny #practiceView .progress-track{display:none}
   body.is-tiny #practiceView .chat-header{display:none}
-  body.is-tiny #practiceView .chat-target{min-height:60px}
+  body.is-tiny #practiceView .chat-target,body.is-tiny[data-mode="life_stories"] #practiceView .chat-target{min-height:60px}
 }
 /* 手機不顯示鍵位圖，對應的開關也一併收起（條件需與 app.js 的 PHONE_QUERY 相同） */
 @media (any-pointer:coarse) and (max-width:680px),(any-pointer:coarse) and (max-height:500px){
   #practiceView label[for="onKeyboardCheck"]{display:none}
 }
+
+/* 生活情境題：選新版或舊版 */
+.modal.chat-version-modal{max-width:420px}
+.chat-version{
+  display:block;width:100%;margin-top:10px;padding:14px 16px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;
+  background:var(--panel);border:2px solid var(--line);border-radius:14px;
+}
+.chat-version strong{display:block;font-size:18px;margin-bottom:4px}
+.chat-version>span{color:var(--muted);font-size:14px;line-height:1.6}
+.chat-version:hover,.chat-version:focus-visible{border-color:var(--accent);outline:none}
+.beta-tag{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;vertical-align:2px}

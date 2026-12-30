@@ -1,4 +1,4 @@
-"""生活情境題劇本：格式正確、圖片存在，而且玩家要打的中文字都有拆字提示。"""
+"""生活情境題新版（Beta）劇本：格式正確、圖片存在，而且玩家要打的中文字都有拆字提示。"""
 import json
 import os
 import re
@@ -21,7 +21,7 @@ def walk(script):
 
 class TestChatStories(unittest.TestCase):
     def setUp(self):
-        self.stories = load("data.json")["life_situations"]["texts"]
+        self.stories = load("data.json")["life_stories"]["texts"]
 
     def test_nodes_are_valid(self):
         self.assertEqual(len({s["id"] for s in self.stories}), len(self.stories))

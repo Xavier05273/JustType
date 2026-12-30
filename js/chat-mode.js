@@ -1,4 +1,4 @@
-// js/chat-mode.js — 生活情境題（回合對話）解析、狀態機與聊天畫面主題
+// js/chat-mode.js — 生活情境題（舊版 life_situations、新版 Beta life_stories）解析、狀態機與聊天畫面主題
 
 import { ME } from "./constants.js?v=4fa94b1688";
 
@@ -18,7 +18,7 @@ export function normalizeChatTheme(key) {
 }
 
 /**
- * 劇本格式（data.json 的 life_situations）：
+ * 劇本格式（data.json 的 life_stories）：
  *   { id, title, group?, script: [節點…] }        group 是群組名稱，有填就是群組聊天
  * 節點有三種：
  *   { from: "小晴", text: "五年了" }               from 是「我」的就是玩家要打的字；unread: true 表示對方沒讀
@@ -26,7 +26,34 @@ export function normalizeChatTheme(key) {
  *   { choices: [ [節點…], [節點…] ] }              玩家選一句回覆，選完走該分支，再接回後面的劇情
  */
 export function buildChatState(item) {
-  return { chatVisible: 0, ...takeUntilChoice([], item.script) };
+  return { chatVisible: 0, ...takeUntilChoice([], item.script || legacyScript(item.text)) };
+}
+
+// 舊版題目是一整串文字，轉成同樣的節點
+function legacyScript(text) {
+  return parseChatMessages(text).map((s) => ({ from: s.speaker, text: text.slice(s.contentStart, s.end) }));
+}
+
+/**
+ * 解析 LINE 對話文本：
+ * 格式如 "阿哲：……我：……"
+ * 匹配以「名字：」開頭的發言段落
+ */
+export function parseChatMessages(text) {
+  const re = /(^|[。？！])([一-龥]{1,4})：/g;
+  const hits = [];
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const start = m.index + m[1].length;
+    hits.push({ speaker: m[2], start, contentStart: start + m[2].length + 1 });
+  }
+  const segs = [];
+  if (!hits.length) return [{ speaker: null, start: 0, contentStart: 0, end: text.length }];
+  if (hits[0].start > 0) segs.push({ speaker: null, start: 0, contentStart: 0, end: hits[0].start });
+  hits.forEach((h, i) => {
+    segs.push({ ...h, end: i + 1 < hits.length ? hits[i + 1].start : text.length });
+  });
+  return segs;
 }
 
 // 把劇本往前展開到下一個選項為止；chatRest 是選完之後才會接上的部分

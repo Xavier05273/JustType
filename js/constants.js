@@ -189,6 +189,8 @@ export const MODES = [
   { key: "general_legal_docs", title: "一般法律公文", desc: "法者，天子所與天下公共也", dataKey: "general_legal_docs", color: "slate" },
   { key: "litigation_legal_docs", title: "訴訟法律公文", desc: "你的夢想是成為書記官嗎", dataKey: "litigation_legal_docs", color: "orange" },
   { key: "custom_text", title: "自訂文本", desc: "貼上自選文章或法條練習", dataKey: "custom_text", color: "purple" },
+  // 生活情境題的新版：不另外佔一張卡，從生活情境題的彈窗進入
+  { key: "life_stories", title: "生活情境題 Beta", dataKey: "life_stories", hidden: true },
 ];
 
 export const LEGACY_MODE_TITLES = {
