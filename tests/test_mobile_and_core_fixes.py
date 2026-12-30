@@ -7,7 +7,7 @@ import subprocess
 import time
 import unittest
 
-from chat_fixture import use_chat_questions
+from chat_fixture import say, use_chat_questions
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -444,6 +444,53 @@ class MobileAndCoreFixes(unittest.TestCase):
         page.wait_for_selector(".mode-card")
         self.assertEqual(page.evaluate("() => document.body.dataset.chatTheme"), "line")
 
+    def send_draft(self, page, expected):
+        page.wait_for_selector(".chat-draft", timeout=8000)
+        self.assertEqual(page.locator(".chat-draft .chat-bubble").text_content(), expected)
+        page.keyboard.insert_text(expected)
+        page.keyboard.press("Enter")
+
+    def test_chat_story_choices_and_unread(self):
+        story = [{"id": "s", "title": "測試", "group": "測試群", "script":
+            say("我", "在嗎", "回我一下")
+            + [{"from": "阿哲", "image": "assets/icon-192.png", "alt": "照片", "w": 192, "h": 192}]
+            + say("阿哲", "怎樣", "快講")
+            + [{"choices": [say("我", "沒事", "掰掰"), say("我", "借我錢") + say("阿哲", "不要")]}]
+            + say("阿哲", "我要睡了")
+            + [{"choices": [say("我", "晚安", unread=True), say("我", "好吧", unread=True)]}]}]
+        page = self.open(chat_questions=story)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.evaluate("() => startRound('life_situations')")
+        self.send_draft(page, "在嗎")
+        self.send_draft(page, "回我一下")  # 自己連講兩句，不必等對方
+        page.wait_for_selector(".chat-choice", timeout=12000)
+        messages = "() => [...document.querySelectorAll('.chat-msg .chat-bubble')].map((b) => b.querySelector('img') ? b.querySelector('img').alt : b.textContent)"
+        self.assertEqual(page.evaluate(messages), ["在嗎", "回我一下", "照片", "怎樣", "快講"], "對方連講幾句都要出現才輪到玩家")
+        self.assertEqual(page.locator(".chat-choice").all_inner_texts(), ["沒事\n掰掰", "借我錢"])
+        elapsed = "() => getState().elapsed"
+        before = page.evaluate(elapsed)
+        page.wait_for_timeout(600)
+        self.assertEqual(page.evaluate(elapsed), before, "等對方與選回覆的時間不計入成績")
+        self.assertLess(before, 3)
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        self.send_draft(page, "借我錢")
+        page.wait_for_selector(".chat-choice", timeout=12000)
+        self.assertEqual(page.evaluate(messages)[-3:], ["借我錢", "不要", "我要睡了"])
+        page.locator(".chat-choice").nth(0).click()
+        self.send_draft(page, "晚安")
+        read = "() => [...document.querySelectorAll('.chat-read')].map((e) => getComputedStyle(e, '::before').content.includes('已讀'))"
+        self.assertEqual(page.evaluate(read), [True, True, True, False], "對方沒讀的那句不顯示已讀")
+        page.wait_for_function("() => getState().finished", timeout=8000)
+        result = page.evaluate("() => { const s = getState(); return [s.totalCorrect, s.totalTyped, s.lines]; }")
+        self.assertEqual(result, [11, 11, ["在嗎", "回我一下", "借我錢", "晚安"]])
+        self.assertEqual(page.evaluate("() => document.querySelector('#progressBar').style.width"), "100%")
+        logs = page.evaluate("() => getState().charLogs.map((l) => l.duration)")
+        self.assertLess(max(logs), 2500, "等待時間不可算成卡鍵")
+        self.assertEqual(errors, [])
+
     def test_mode_without_questions_cannot_start(self):
         page = self.open(chat_questions=[])
         errors = []
@@ -459,26 +506,16 @@ class MobileAndCoreFixes(unittest.TestCase):
 
     def test_typing_indicator_differs_per_chat_theme(self):
         page = self.open(**PHONE)
-
-        def pause_after_reply(segs):
-            """把對話換成 segs，送出第一句後停在等對方回覆的階段。"""
-            page.evaluate("""(segs) => {
-              startRound('life_situations');
-              const s = getState();
-              s.chatSegs = segs.map(([speaker, text]) => ({ speaker, text, isMe: speaker === '我' }));
-              s.lines = [segs[0][1]];
-              s.inputs = [''];
-            }""", segs)
-            page.wait_for_function("() => document.querySelector('.chat-draft')")
-            page.keyboard.insert_text(segs[0][1])
-            page.keyboard.press("Enter")
-            page.wait_for_function("""() => {
-              const s = getState();
-              if (s.animationPhase !== 'pause_brief') return false;
-              clearTimeout(s.animTimer);
-              return true;
-            }""")
-
+        page.evaluate("() => startRound('life_situations')")
+        page.wait_for_function("() => document.querySelector('.chat-draft')")
+        page.keyboard.insert_text(page.locator(".chat-draft .chat-bubble").text_content())
+        page.keyboard.press("Enter")
+        page.wait_for_function("""() => {
+          const s = getState();
+          if (s.animationPhase !== 'pause_brief') return false;
+          clearTimeout(s.animTimer);
+          return true;
+        }""")
         shown = """() => ['.chat-typing', '.chat-typing-bar', '.chat-status .chat-dots'].filter((q) => {
           const e = document.querySelector(q);
           return e && e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
@@ -486,15 +523,9 @@ class MobileAndCoreFixes(unittest.TestCase):
         places = {"line": [], "messenger": [".chat-typing"], "instagram": [".chat-typing"],
                   "telegram": [".chat-status .chat-dots"], "discord": [".chat-typing-bar"],
                   "chatgpt": [".chat-typing"]}
-        pause_after_reply([["我", "在嗎？"], ["阿哲", "在喔。"]])
         for theme, expected in places.items():
             page.select_option("#chatThemeSelect", theme)
             self.assertEqual(page.evaluate(shown), expected, theme)
-        # 對話已經結束（後面沒有對方的訊息）就不顯示
-        pause_after_reply([["我", "在嗎？"]])
-        for theme in places:
-            page.select_option("#chatThemeSelect", theme)
-            self.assertEqual(page.evaluate(shown), [], theme)
 
     def test_english_protection_keeps_target_english(self):
         page = self.open()

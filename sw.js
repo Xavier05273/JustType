@@ -29,7 +29,8 @@ const CORE_ASSETS = [
   "assets/favicon-32.png",
   "assets/favicon-64.png",
   "assets/icon-192.png",
-  "assets/icon-512.png"
+  "assets/icon-512.png",
+  "assets/chat/girlfriend.jpg"
 ];
 
 // Install: Cache all core assets safely

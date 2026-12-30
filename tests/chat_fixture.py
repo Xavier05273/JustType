@@ -4,9 +4,19 @@ import os
 
 DATA_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "data.json")
 
+
+
+def say(who, *texts, **extra):
+    return [{"from": who, "text": text, **extra} for text in texts]
+
+
 CHAT_QUESTIONS = [
-    {"id": "test_1", "text": "阿哲：中午要一起吃飯嗎？我：好啊，我想吃麵。阿哲：樓下那間可以嗎？我：可以，我十二點過去。"},
-    {"id": "test_2", "text": "小雨：車票訂好了嗎？我：訂好了，早上八點的車。小雨：我想坐靠窗。我：沒問題，幫你留靠窗的位置。"},
+    {"id": "test_1", "title": "午餐", "script":
+        say("阿哲", "中午要一起吃飯嗎？") + say("我", "好啊，我想吃麵。")
+        + say("阿哲", "樓下那間可以嗎？") + say("我", "可以，我十二點過去。")},
+    {"id": "test_2", "title": "車票", "script":
+        say("小雨", "車票訂好了嗎？") + say("我", "訂好了，早上八點的車。")
+        + say("小雨", "我想坐靠窗。") + say("我", "沒問題，幫你留靠窗的位置。")},
 ]
 
 

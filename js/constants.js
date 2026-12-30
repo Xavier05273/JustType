@@ -203,6 +203,7 @@ export const ANIMATION_PHASE = {
   USER_TYPING: "user_typing",
   USER_SENT: "user_sent",
   PAUSE_BRIEF: "pause_brief",
+  CHOOSING: "choosing",
   COMPLETED: "completed",
 };
 

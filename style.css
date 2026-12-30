@@ -510,14 +510,14 @@ body[data-chat-theme="discord"]{
   --c-cur:#f2f3f5;--c-cur-ink:#1e1f22;
 }
 body[data-chat-theme="chatgpt"]{
-  --c-bg:#fff;--c-head-ink:#0d0d0d;--c-line:transparent;--c-accent:#8f8f8f;--c-soft:#0d0d0d;--c-name:#6b6b6b;
+  --c-bg:#fff;--c-head-ink:#0d0d0d;--c-line:transparent;--c-accent:#8f8f8f;--c-soft:#0d0d0d;--c-name:#6b6b6b;--c-meta:#6b6b6b;
   --c-in:transparent;--c-in-ink:#0d0d0d;
   --c-out:#f0f0f0;--c-out-ink:#0d0d0d;--c-out-err:#c81e1e;--c-out-radius:22px;
   --c-draft:#f7f7f7;--c-draft-pending:#6b6b6b;--c-draft-ok:#0b7a5c;--c-draft-err:#c81e1e;
   --c-cur-ink:#0d0d0d;
 }
 html[data-theme="dark"] body[data-chat-theme="chatgpt"]{
-  --c-bg:#212121;--c-head:#212121;--c-head-ink:#ececec;--c-soft:#ececec;--c-name:#a6a6a6;--c-in-ink:#ececec;
+  --c-bg:#212121;--c-head:#212121;--c-head-ink:#ececec;--c-soft:#ececec;--c-name:#a6a6a6;--c-meta:#a6a6a6;--c-in-ink:#ececec;
   --c-out:#323232;--c-out-ink:#ececec;--c-out-err:#ff9a9a;
   --c-draft:#2a2a2a;--c-draft-pending:#ababab;--c-draft-ok:#4fd1a5;--c-draft-err:#ff9a9a;
 }
@@ -538,7 +538,8 @@ html[data-theme="dark"] body[data-chat-theme="telegram"]{
 }
 
 .chat-target{padding:0;overflow:hidden;min-height:0;display:flex;flex-direction:column;flex:none;width:100%;max-width:680px;margin:0 auto}
-#practiceView .chat-target{height:auto;max-height:calc(2 * calc(var(--font-size) * 1.7 + 18px) + 62px + 32px + 54px)}
+#practiceView .chat-target{height:auto;max-height:clamp(260px, calc(100dvh - 340px), 620px)}
+#practiceView.onkb-on .chat-target{max-height:max(260px, calc(100dvh - var(--kb-h) - var(--kb-other)))}
 .chat-header{
   display:flex;align-items:center;gap:10px;padding:10px 14px;letter-spacing:0;line-height:1.35;flex:none;
   font-size:15px;font-weight:700;background:var(--c-head);color:var(--c-head-ink);border-bottom:1px solid var(--c-line);
@@ -582,6 +583,23 @@ html[data-theme="dark"] body[data-chat-theme="telegram"]{
 .chat-draft .char.error{color:var(--c-draft-err)}
 .chat-draft .char.current{background:var(--c-cur);color:var(--c-cur-ink);border-radius:4px;box-shadow:0 0 0 1px var(--c-accent)}
 
+.chat-left .chat-image{padding:0;background:none;box-shadow:none;line-height:0}
+.chat-image img{width:auto;height:auto;max-width:210px;max-height:190px;border-radius:14px}
+
+/* 選回覆 */
+.chat-choices{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:88%;margin-top:4px}
+.chat-choices-title{font-size:12px;line-height:1.4;color:var(--c-meta)}
+.chat-choice{
+  display:flex;flex-wrap:wrap;align-items:center;column-gap:.8em;padding:7px 14px;min-height:44px;border:2px solid var(--c-accent);border-radius:16px;text-align:left;cursor:pointer;
+  background:var(--c-draft);color:var(--c-draft-ok);font:inherit;font-size:calc(var(--font-size) * .86);line-height:1.5;letter-spacing:inherit;
+}
+.chat-choice.is-active{outline:3px solid var(--c-accent);outline-offset:2px}
+@media (hover:hover){.chat-choice:hover{outline:3px solid var(--c-accent);outline-offset:2px}}
+
+/* 對方沒讀：只是不出現「已讀」；Telegram 則是一個勾 */
+.is-unread .chat-read{--c-read:""}
+body[data-chat-theme="telegram"] .is-unread .chat-read{--c-read:"✓"}
+
 /* 右上角按鈕：各家不同 */
 .chat-icons svg{display:none}
 body[data-chat-theme="line"] :is(.chat-icon-search,.chat-icon-phone,.chat-icon-menu),
@@ -595,11 +613,17 @@ body[data-chat-theme="discord"] .chat-icons{color:var(--c-soft)}
 
 /* Messenger、Instagram：對方頭像貼在泡泡左下，不顯示名稱 */
 body:is([data-chat-theme="messenger"],[data-chat-theme="instagram"]) .chat-left .chat-pic{display:flex;align-self:flex-end;margin-bottom:20px}
-body:is([data-chat-theme="messenger"],[data-chat-theme="instagram"]) .chat-speaker{display:none}
+body:is([data-chat-theme="messenger"],[data-chat-theme="instagram"]) .chat-target:not(.is-group) .chat-speaker{display:none}
 body:is([data-chat-theme="messenger"],[data-chat-theme="instagram"]) .chat-bubble{box-shadow:none}
 
+/* 群組：每則訊息都標出是誰講的，也沒有「目前在線上」 */
+.is-group{--c-status:""}
+body[data-chat-theme="line"] .is-group{--c-read:"已讀 1 "}
+
 /* Telegram：時間與已讀勾勾收在泡泡裡 */
-body[data-chat-theme="telegram"] .chat-speaker{display:none}
+body[data-chat-theme="telegram"] .chat-target:not(.is-group) .chat-speaker{display:none}
+body[data-chat-theme="telegram"] .chat-left .chat-speaker{margin:7px 13px -6px;color:var(--c-accent)}
+body[data-chat-theme="telegram"] .chat-msg .chat-image{padding:4px}
 body[data-chat-theme="telegram"] .chat-main{box-shadow:0 1px 2px rgb(0 0 0 / .16);background:var(--c-in);border-radius:var(--c-in-radius)}
 body[data-chat-theme="telegram"] .chat-right .chat-main{background:var(--c-out);border-radius:var(--c-out-radius)}
 body[data-chat-theme="telegram"] .chat-draft .chat-main{background:none;box-shadow:none}
@@ -1697,7 +1721,7 @@ html[data-theme="light"] .tooltip-decomp {
     flex:0 1 auto;min-height:60px;max-height:calc(var(--font-size) * 1.8 * 4 + 22px);padding:8px 10px;line-height:1.8;
     overflow-y:auto;overscroll-behavior:contain;
   }
-  #practiceView .chat-target{flex:0 1 auto;min-height:120px;max-height:none}
+  #practiceView .chat-target,#practiceView.onkb-on .chat-target{flex:0 1 auto;min-height:120px;max-height:none}
   #practiceView .chat-theme-select{font-size:16px;font-weight:400;min-height:40px;padding:7px 2px 7px 8px}
   #practiceView .chat-header{padding:4px 12px}
   #practiceView .chat-pic{width:28px;height:28px;font-size:13px}
