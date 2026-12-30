@@ -493,6 +493,27 @@ class MobileAndCoreFixes(unittest.TestCase):
         self.assertLess(max(logs), 2500, "等待時間不可算成卡鍵")
         self.assertEqual(errors, [])
 
+    def test_chat_send_button(self):
+        page = self.open(**PHONE)
+        send = page.locator("#chatSendBtn")
+        page.evaluate("() => startRound('words')")
+        self.assertFalse(send.is_visible(), "其他題型沒有送出鍵")
+        page.evaluate("() => startRound('life_situations')")
+        page.wait_for_selector(".chat-draft")
+        box, bar = (page.locator(q).bounding_box() for q in ("#targetBox", "#inputBox"))
+        self.assertAlmostEqual(box["y"] + box["height"], bar["y"], delta=1, msg="輸入列要接在聊天視窗下方")
+        self.assertEqual((box["x"], box["width"]), (bar["x"], bar["width"]))
+        text = page.locator(".chat-draft .chat-bubble").text_content()
+        page.keyboard.insert_text(text[:-1])
+        send.tap()
+        self.assertEqual(page.evaluate("() => getState().lineIdx"), 0, "沒打滿不能送出")
+        page.keyboard.insert_text("錯")
+        page.wait_for_timeout(100)
+        self.assertEqual(page.evaluate("() => getState().lineIdx"), 0)
+        send.tap()
+        self.assertEqual(page.evaluate("() => getState().lineIdx"), 1, "打滿後有錯字也能按鍵送出")
+        self.assertTrue(page.evaluate("() => document.activeElement === document.querySelector('#inputBox input')"))
+
     def test_mode_without_questions_cannot_start(self):
         page = self.open(chat_questions=[])
         errors = []

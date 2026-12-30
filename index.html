@@ -136,7 +136,10 @@
     </div>
   </div>
   <div id="targetBox" class="target-box" tabindex="-1" aria-label="目標文字，點一下聚焦輸入框"></div>
-  <div id="inputBox" class="input-box"></div>
+  <div id="inputBox" class="input-box">
+    <span class="chat-attach" aria-hidden="true"><svg class="chat-attach-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><svg class="chat-attach-clip" viewBox="0 0 24 24"><path d="m20 11.5-8 8a5.2 5.2 0 0 1-7.4-7.4l8.3-8.300a3.5 3.5 0 0 1 5 5l-8.2 8.200a1.7 1.7 0 0 1-2.5-2.500l7.3-7.3"/></svg></span>
+    <button id="chatSendBtn" class="chat-send" type="button" tabindex="-1" aria-label="送出訊息"><svg class="chat-send-plane" viewBox="0 0 24 24"><path d="M3.5 4.2 21.5 12 3.5 19.800l2.3-6.600L14 12l-8.2-1.200Z"/></svg><svg class="chat-send-arrow" viewBox="0 0 24 24"><path d="M12 19V5.500M6 11.500l6-6 6 6"/></svg></button>
+  </div>
 
   <section id="onKeyboardWrap" class="on-kb-wrap hidden" aria-label="鍵位提示">
     <div id="onKeyboard" class="on-kb"></div>

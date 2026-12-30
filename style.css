@@ -467,6 +467,7 @@ body[data-mode="life_situations"] .chat-theme-select{display:block}
 
 /* LINE（預設） */
 body{
+  --c-field:#f1f3f5;--c-send:#2f6fed;
   --c-bg:#8ea9db;--c-head:#fff;--c-head-ink:#1f1f1f;--c-line:#e8e8e8;--c-accent:#06c755;--c-soft:#5b6577;
   --c-status:"";--c-read:"已讀 ";--c-avatar:#06c755;--c-input-radius:999px;
   --c-meta:#2f3f5f;--c-name:#3f3f3f;
@@ -476,6 +477,7 @@ body{
   --c-cur:#fff;--c-cur-ink:#10231a;
 }
 body[data-chat-theme="messenger"]{
+  --c-field:#f0f2f5;--c-send:initial;
   --c-bg:#fff;--c-head-ink:#050505;--c-line:#e4e6eb;--c-accent:#0866ff;--c-soft:#65676b;
   --c-status:"目前在線上";--c-read:"已讀 · ";--c-avatar:linear-gradient(135deg,#0866ff,#a033ff);
   --c-meta:#65676b;--c-name:#65676b;
@@ -485,6 +487,7 @@ body[data-chat-theme="messenger"]{
   --c-cur-ink:#050505;
 }
 body[data-chat-theme="instagram"]{
+  --c-field:#efefef;--c-send:initial;
   --c-bg:#fff;--c-head-ink:#000;--c-line:#dbdbdb;--c-accent:#8a3ffc;--c-soft:#737373;
   --c-status:"目前在線上";--c-read:"已讀 · ";--c-avatar:linear-gradient(45deg,#f9a11b,#e1306c 55%,#833ab4);
   --c-meta:#737373;--c-name:#737373;
@@ -494,6 +497,7 @@ body[data-chat-theme="instagram"]{
   --c-cur-ink:#000;
 }
 body[data-chat-theme="telegram"]{
+  --c-field:#fff;--c-send:initial;
   --c-bg:linear-gradient(160deg,#dbe5b5,#a9cfa0 55%,#8fc2a9);--c-head-ink:#000;--c-line:#dfe5ea;--c-accent:#2f8fd0;--c-soft:#707579;
   --c-status:"上線中";--c-read:"✓✓";--c-avatar:linear-gradient(#72c4f5,#2f8fd0);
   --c-meta:#707579;--c-in-ink:#000;--c-in-radius:15px 15px 15px 4px;
@@ -503,6 +507,7 @@ body[data-chat-theme="telegram"]{
 }
 /* Discord 本身就是深色介面，不隨網站的深淺色改變 */
 body[data-chat-theme="discord"]{
+  --c-field:#383a40;--c-send:initial;
   --c-bg:#313338;--c-head:#313338;--c-head-ink:#f2f3f5;--c-line:#232428;--c-accent:#5865f2;--c-soft:#b5bac1;
   --c-avatar:#5865f2;--c-input-radius:8px;--c-meta:#a3a8b0;--c-name:#f2f3f5;
   --c-in:transparent;--c-in-ink:#dbdee1;--c-out:transparent;--c-out-ink:#dbdee1;--c-out-err:#ff9a9c;
@@ -510,6 +515,7 @@ body[data-chat-theme="discord"]{
   --c-cur:#f2f3f5;--c-cur-ink:#1e1f22;
 }
 body[data-chat-theme="chatgpt"]{
+  --c-field:#f4f4f4;--c-send:initial;
   --c-bg:#fff;--c-head-ink:#0d0d0d;--c-line:transparent;--c-accent:#8f8f8f;--c-soft:#0d0d0d;--c-name:#6b6b6b;--c-meta:#6b6b6b;
   --c-in:transparent;--c-in-ink:#0d0d0d;
   --c-out:#f0f0f0;--c-out-ink:#0d0d0d;--c-out-err:#c81e1e;--c-out-radius:22px;
@@ -517,29 +523,34 @@ body[data-chat-theme="chatgpt"]{
   --c-cur-ink:#0d0d0d;
 }
 html[data-theme="dark"] body[data-chat-theme="chatgpt"]{
+  --c-field:#303030;
   --c-bg:#212121;--c-head:#212121;--c-head-ink:#ececec;--c-soft:#ececec;--c-name:#a6a6a6;--c-meta:#a6a6a6;--c-in-ink:#ececec;
   --c-out:#323232;--c-out-ink:#ececec;--c-out-err:#ff9a9a;
   --c-draft:#2a2a2a;--c-draft-pending:#ababab;--c-draft-ok:#4fd1a5;--c-draft-err:#ff9a9a;
 }
 html[data-theme="dark"] body[data-chat-theme="messenger"]{
+  --c-field:#3a3b3c;
   --c-bg:#18191a;--c-head:#242526;--c-head-ink:#e4e6eb;--c-line:#3a3b3c;--c-soft:#b0b3b8;--c-meta:#b0b3b8;
   --c-in:#303030;--c-in-ink:#e4e6eb;--c-accent:#4a90ff;
   --c-draft:#1b2a44;--c-draft-pending:#a3b2cc;--c-draft-ok:#7db4ff;--c-draft-err:#ff9a9a;
 }
 html[data-theme="dark"] body[data-chat-theme="instagram"]{
+  --c-field:#262626;
   --c-bg:#000;--c-head:#000;--c-head-ink:#f5f5f5;--c-line:#262626;--c-soft:#a8a8a8;--c-meta:#a8a8a8;
   --c-in:#262626;--c-in-ink:#f5f5f5;--c-accent:#b07cff;
   --c-draft:#2a1c40;--c-draft-pending:#b3a6c9;--c-draft-ok:#cfaaff;--c-draft-err:#ff9a9a;
 }
 html[data-theme="dark"] body[data-chat-theme="telegram"]{
+  --c-field:#17212b;
   --c-bg:#0e1621;--c-head:#17212b;--c-head-ink:#f5f5f5;--c-line:#0e1621;--c-soft:#93a3b1;--c-meta:#a3b4c2;
   --c-in:#182533;--c-in-ink:#f5f5f5;--c-out:#2b5278;--c-out-ink:#fff;--c-out-err:#ffc2c2;--c-accent:#5eb5f7;
   --c-draft:#1c3247;--c-draft-pending:#a5b7c7;--c-draft-ok:#8fd0ff;--c-draft-err:#ff9a9a;
 }
 
 .chat-target{padding:0;overflow:hidden;min-height:0;display:flex;flex-direction:column;flex:none;width:100%;max-width:680px;margin:0 auto}
-#practiceView .chat-target{height:auto;max-height:clamp(260px, calc(100dvh - 340px), 620px)}
-#practiceView.onkb-on .chat-target{max-height:max(260px, calc(100dvh - var(--kb-h) - var(--kb-other)))}
+/* 高度固定，訊息在裡面捲動，輸入列才不會隨對話跳動 */
+#practiceView .chat-target{height:clamp(260px, calc(100dvh - 340px), 620px)}
+#practiceView.onkb-on .chat-target{height:max(260px, calc(100dvh - var(--kb-h) - var(--kb-other)))}
 .chat-header{
   display:flex;align-items:center;gap:10px;padding:10px 14px;letter-spacing:0;line-height:1.35;flex:none;
   font-size:15px;font-weight:700;background:var(--c-head);color:var(--c-head-ink);border-bottom:1px solid var(--c-line);
@@ -558,7 +569,7 @@ html[data-theme="dark"] body[data-chat-theme="telegram"]{
 .chat-icons{display:flex;gap:16px}
 .chat-icons svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .chat-body{
-  display:flex;flex-direction:column;gap:10px;padding:14px 16px 18px;overflow-y:auto;scrollbar-width:thin;background:var(--c-bg);
+  flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:14px 16px 18px;overflow-y:auto;scrollbar-width:thin;background:var(--c-bg);
 }
 .chat-msg{display:flex;gap:8px;max-width:82%}
 .chat-msg.chat-left{align-self:flex-start}
@@ -658,6 +669,36 @@ body[data-chat-theme="chatgpt"] .chat-speaker{margin-left:0}
 body[data-chat-theme="chatgpt"] .chat-bubble{box-shadow:none}
 body[data-chat-theme="chatgpt"] .chat-left .chat-bubble{padding:0}
 
+/* 輸入列：接在聊天視窗正下方，看起來是同一個視窗。
+   #inputBox 不搬進 #targetBox，因為移動輸入框會失去焦點、手機鍵盤會收起。 */
+.chat-attach,.chat-send{display:none}
+body[data-mode="life_situations"] .chat-target{border-bottom:0;border-radius:var(--radius) var(--radius) 0 0}
+body[data-mode="life_situations"] #practiceView .input-box{
+  flex-direction:row;align-items:center;gap:8px;width:100%;max-width:680px;margin:0 auto;padding:8px 10px;
+  background:var(--c-bar,var(--c-head));border:1px solid var(--line);border-top-color:var(--c-line);
+  border-radius:0 0 var(--radius) var(--radius);
+}
+body[data-mode="life_situations"] #practiceView .input-box input{
+  flex:1;width:auto;min-width:0;padding:5px 14px;border-color:transparent;border-radius:var(--c-input-radius);
+  background:var(--c-field);color:var(--c-head-ink);
+}
+body[data-mode="life_situations"] .input-box input::placeholder{color:var(--c-soft);opacity:.75;font-size:16px}
+body[data-mode="life_situations"] :is(.chat-attach,.chat-send){
+  display:flex;align-items:center;justify-content:center;flex:none;height:40px;padding:0;border:0;background:none;color:var(--c-soft);
+}
+.chat-attach svg,.chat-send svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.chat-send .chat-send-plane{fill:currentColor;stroke:none}
+.chat-send{width:40px;border-radius:50%;cursor:pointer}
+body[data-mode="life_situations"] .chat-send{opacity:.45}
+body[data-mode="life_situations"] .can-send .chat-send{opacity:1;color:var(--c-send,var(--c-accent))}
+.chat-attach-clip,.chat-send-arrow{display:none}
+body[data-chat-theme="telegram"] .chat-attach-plus{display:none}
+body[data-chat-theme="telegram"] .chat-attach-clip{display:block}
+/* ChatGPT：整列是一個圓角框，右邊是圓形的向上箭頭 */
+body[data-chat-theme="chatgpt"] .chat-send-plane{display:none}
+body[data-chat-theme="chatgpt"] .chat-send-arrow{display:block;width:20px;height:20px;stroke:var(--c-bg);stroke-width:2.4}
+body[data-mode="life_situations"][data-chat-theme="chatgpt"] #practiceView .chat-send{width:34px;height:34px;background:var(--c-head-ink)}
+
 /* 入場：氣泡浮現 */
 @keyframes chatBubbleIn{
   from{opacity:0;transform:translateY(10px) scale(.94)}
@@ -702,8 +743,6 @@ body.is-tiny[data-chat-theme="discord"] .chat-typing-bar{display:none}
 body[data-chat-theme="chatgpt"] .chat-typing{display:flex}
 body[data-chat-theme="chatgpt"] .chat-typing .chat-speaker,body[data-chat-theme="chatgpt"] .chat-dots i+i{display:none}
 body[data-chat-theme="chatgpt"] .chat-dots i{width:14px;height:14px;animation-name:chatDotGrow}
-/* 生活情境題的輸入框做成聊天軟體的圓角列 */
-body[data-mode="life_situations"] .input-box input{border-radius:var(--c-input-radius)}
 body[data-mode="life_situations"] .hint-line{color:#4b5563}
 .input-box{margin-top:14px;display:flex;flex-direction:column;gap:10px}
 .input-box input{
@@ -841,7 +880,6 @@ body[data-mode="life_situations"] .hint-line{color:#4b5563}
   #practiceView.onkb-on .on-kb-row{gap:2px}
   #practiceView.onkb-on #onKeyboardWrap .on-kb-key{height:34px}
 }
-body[data-mode="life_situations"] .input-box{margin-top:8px}
 body[data-mode="life_situations"] .on-kb-wrap{margin-top:10px}
 @media (max-height:900px){
   .container{padding-top:12px}
@@ -1724,7 +1762,7 @@ html[data-theme="light"] .tooltip-decomp {
     flex:0 1 auto;min-height:60px;max-height:calc(var(--font-size) * 1.8 * 4 + 22px);padding:8px 10px;line-height:1.8;
     overflow-y:auto;overscroll-behavior:contain;
   }
-  #practiceView .chat-target,#practiceView.onkb-on .chat-target{flex:0 1 auto;min-height:120px;max-height:none}
+  #practiceView .chat-target,#practiceView.onkb-on .chat-target{flex:1 1 0;height:auto;min-height:120px}
   #practiceView .chat-theme-select{font-size:16px;font-weight:400;min-height:40px;padding:7px 2px 7px 8px}
   #practiceView .chat-header{padding:4px 12px}
   #practiceView .chat-pic{width:28px;height:28px;font-size:13px}

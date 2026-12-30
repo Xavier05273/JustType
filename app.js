@@ -226,6 +226,17 @@ function lifeUserTyping() {
   focusCurrent();
 }
 
+// 目前這句打滿了沒（有錯字也可以送，和按 Enter 一樣）
+function lifeCanSend() {
+  if (isInputLocked() || state.composing) return false;
+  return Array.from(state.inputs[state.lineIdx] || "").length >= Array.from(state.lines[state.lineIdx] || "").length;
+}
+
+function lifeTrySend() {
+  if (lifeCanSend()) lifeUserSent();
+  else if (!isInputLocked()) hint("這句還沒打完");
+}
+
 function lifeUserSent() {
   state.chatVisible++;
   state.lineIdx++;
@@ -949,8 +960,8 @@ function syncInputState() {
   } else if (isChat) {
     const phone = PHONE_QUERY.matches;
     if (state.animationPhase === ANIMATION_PHASE.COMPLETED || state.finished) inp.placeholder = "（已完成）";
-    else if (state.animationPhase === ANIMATION_PHASE.CHOOSING) inp.placeholder = phone ? "點上面選一句回覆" : "點一句回覆，或按 ↑↓ 再按 Enter";
-    else if (lifeActive) inp.placeholder = phone ? "輸入訊息…（打對整句自動送出）" : "輸入訊息…（打滿按 Enter 送出）";
+    else if (state.animationPhase === ANIMATION_PHASE.CHOOSING) inp.placeholder = phone ? "選一句回覆" : "選一句回覆（↑↓ 再按 Enter）";
+    else if (lifeActive) inp.placeholder = phone ? "輸入訊息" : "輸入訊息，打完按 Enter";
     else inp.placeholder = "等對方回覆…";
     // 等對方回覆時不停用輸入框：停用會讓手機鍵盤收起，改由 isInputLocked() 擋下輸入
     inp.disabled = false;
@@ -1220,17 +1231,7 @@ function createPracticeInput() {
       const targetLen = Array.from(state.lines[li] || "").length;
       const cur = Array.from(state.inputs[li] || "").length;
       if (isLife) {
-        if (state.animationPhase !== ANIMATION_PHASE.USER_TYPING) {
-          if (state.animationPhase === ANIMATION_PHASE.PAUSE_BRIEF) hint("等對方回覆…");
-          else if (state.animationPhase === ANIMATION_PHASE.USER_SENT) hint("訊息送出中…");
-          else hint("等對方氣泡出現…");
-          return;
-        }
-        if (cur < targetLen) {
-          hint("這句還沒打完（" + cur + "/" + targetLen + "）。打滿按 Enter 送出。");
-          return;
-        }
-        lifeUserSent();
+        lifeTrySend();
         return;
       }
       if (cur < targetLen) {
@@ -1242,7 +1243,7 @@ function createPracticeInput() {
     }
   });
 
-  $("#inputBox").appendChild(inp);
+  $("#chatSendBtn").before(inp);
   return inp;
 }
 
@@ -2103,7 +2104,10 @@ function paint() {
     });
   });
 
-  if (isChat) totalChars += remainingReplyChars(state);
+  if (isChat) {
+    totalChars += remainingReplyChars(state);
+    $("#inputBox").classList.toggle("can-send", lifeCanSend());
+  }
   const pct = totalChars > 0 ? Math.min(100, Math.round((typedChars / totalChars) * 100)) : 0;
   const progEl = document.getElementById("progressBar");
   if (progEl) progEl.style.width = pct + "%";
@@ -3394,6 +3398,15 @@ function bindGlobal() {
       onLayoutChanged(e.target.value);
     });
   }
+
+  const sendBtn = $("#chatSendBtn");
+  // 保留輸入框焦點，手機鍵盤才不會收起
+  sendBtn.addEventListener("mousedown", (e) => e.preventDefault());
+  sendBtn.addEventListener("click", () => {
+    if (!state || state.finished) return;
+    lifeTrySend();
+    focusCurrent();
+  });
 
   chatThemeSelect.addEventListener("change", (e) => {
     saveJSON(LS_CHAT_THEME, e.target.value);
