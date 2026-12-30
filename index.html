@@ -71,6 +71,10 @@
       <span class="btn-icon" aria-hidden="true">📊</span>
       <span class="btn-expand-text">成績統計</span>
     </button>
+    <button id="feedbackBtn" class="btn ghost small btn-expandable" type="button" aria-label="意見回饋" title="意見回饋">
+      <span class="btn-icon" aria-hidden="true"><svg class="feedback-icon" viewBox="0 0 24 24"><path d="M5 3.500h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7.500L7 21.500v-4H5a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Z"/><path d="M12 7v4.200M12 14.100v.01"/></svg></span>
+      <span class="btn-expand-text">意見回饋</span>
+    </button>
   </div>
 </header>
 
@@ -253,6 +257,47 @@
       <span>原本的 40 題 LINE 日常對話。</span>
     </button>
   </div>
+</div>
+
+<div id="feedbackOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
+  <form id="feedbackForm" class="modal custom-modal feedback-modal" novalidate>
+    <div class="stats-modal-head">
+      <h2 id="feedbackTitle">意見回饋</h2>
+      <button id="closeFeedbackBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
+    </div>
+    <label class="custom-modal-sub" for="feedbackText">想說的評論，或遇到的問題：</label>
+    <textarea id="feedbackText" class="custom-textarea" rows="6" aria-describedby="feedbackError" placeholder="例如：希望增加某種題目，或在哪個畫面、做了什麼之後出現問題"></textarea>
+    <div class="custom-meta-row"><span id="feedbackCount"></span></div>
+    <div class="feedback-env">
+      <label>裝置類型（選填）
+        <select id="feedbackDevice">
+          <option value="">不提供</option>
+          <option>電腦</option>
+          <option>手機</option>
+          <option>平板</option>
+          <option>其他</option>
+        </select>
+      </label>
+      <label>瀏覽器類型（選填）
+        <select id="feedbackBrowser">
+          <option value="">不提供</option>
+          <option>Chrome</option>
+          <option>Safari</option>
+          <option>Edge</option>
+          <option>Firefox</option>
+          <option>Samsung Internet</option>
+          <option>其他</option>
+        </select>
+      </label>
+    </div>
+    <p class="feedback-note">按下後會開啟 GitHub 並帶入以上內容，登入後在那裡送出才算完成。送出的內容會公開。</p>
+    <div id="feedbackError" class="custom-error hidden" role="alert"></div>
+    <div id="feedbackStatus" class="feedback-status hidden" role="status"></div>
+    <div class="modal-actions">
+      <button class="btn primary" type="submit">前往 GitHub 送出</button>
+      <button id="cancelFeedbackBtn" class="btn" type="button">取消</button>
+    </div>
+  </form>
 </div>
 
 <div id="customTextOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="customTextTitle">

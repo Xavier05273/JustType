@@ -45,6 +45,7 @@ python3 serve.py 8092
 - 注音組字期間不計分，誤入英文字母自動攔截清除並震動提示，無損保留練習進度
 - 生活情境題 Beta 可切換聊天畫面主題：LINE、Messenger、Instagram、Telegram、Discord、ChatGPT
 - 深色模式、首頁輪播選關
+- 意見回饋：右上角「訊息 !」按鈕，填好後帶到 GitHub Issues 由使用者送出，可選填裝置與瀏覽器類型
 
 ## 檔案
 
