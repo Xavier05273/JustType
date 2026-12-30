@@ -507,6 +507,18 @@ body[data-chat-theme="discord"]{
   --c-draft:#3c3e58;--c-draft-pending:#b9bccb;--c-draft-ok:#7ee2a0;--c-draft-err:#ff9a9c;
   --c-cur:#f2f3f5;--c-cur-ink:#1e1f22;
 }
+body[data-chat-theme="chatgpt"]{
+  --c-bg:#fff;--c-head-ink:#0d0d0d;--c-line:transparent;--c-accent:#8f8f8f;--c-soft:#0d0d0d;--c-name:#6b6b6b;
+  --c-in:transparent;--c-in-ink:#0d0d0d;
+  --c-out:#f0f0f0;--c-out-ink:#0d0d0d;--c-out-err:#c81e1e;--c-out-radius:22px;
+  --c-draft:#f7f7f7;--c-draft-pending:#6b6b6b;--c-draft-ok:#0b7a5c;--c-draft-err:#c81e1e;
+  --c-cur-ink:#0d0d0d;
+}
+html[data-theme="dark"] body[data-chat-theme="chatgpt"]{
+  --c-bg:#212121;--c-head:#212121;--c-head-ink:#ececec;--c-soft:#ececec;--c-name:#a6a6a6;--c-in-ink:#ececec;
+  --c-out:#323232;--c-out-ink:#ececec;--c-out-err:#ff9a9a;
+  --c-draft:#2a2a2a;--c-draft-pending:#ababab;--c-draft-ok:#4fd1a5;--c-draft-err:#ff9a9a;
+}
 html[data-theme="dark"] body[data-chat-theme="messenger"]{
   --c-bg:#18191a;--c-head:#242526;--c-head-ink:#e4e6eb;--c-line:#3a3b3c;--c-soft:#b0b3b8;--c-meta:#b0b3b8;
   --c-in:#303030;--c-in-ink:#e4e6eb;--c-accent:#4a90ff;
@@ -569,11 +581,13 @@ html[data-theme="dark"] body[data-chat-theme="telegram"]{
 .chat-draft .char.current{background:var(--c-cur);color:var(--c-cur-ink);border-radius:4px;box-shadow:0 0 0 1px var(--c-accent)}
 
 /* 右上角按鈕：各家不同 */
-body[data-chat-theme="line"] :is(.chat-icon-video,.chat-icon-more),
-body[data-chat-theme="messenger"] :is(.chat-icon-search,.chat-icon-menu,.chat-icon-more),
-body[data-chat-theme="instagram"] :is(.chat-icon-search,.chat-icon-menu,.chat-icon-more),
-body[data-chat-theme="telegram"] :is(.chat-icon-search,.chat-icon-video,.chat-icon-menu),
-body[data-chat-theme="discord"] :is(.chat-icon-menu,.chat-icon-more){display:none}
+.chat-icons svg{display:none}
+body[data-chat-theme="line"] :is(.chat-icon-search,.chat-icon-phone,.chat-icon-menu),
+body[data-chat-theme="messenger"] :is(.chat-icon-phone,.chat-icon-video),
+body[data-chat-theme="instagram"] :is(.chat-icon-phone,.chat-icon-video),
+body[data-chat-theme="telegram"] :is(.chat-icon-phone,.chat-icon-more),
+body[data-chat-theme="discord"] :is(.chat-icon-search,.chat-icon-phone,.chat-icon-video),
+body[data-chat-theme="chatgpt"] .chat-icon-compose{display:block}
 body:is([data-chat-theme="messenger"],[data-chat-theme="telegram"]) .chat-icons{color:var(--c-accent)}
 body[data-chat-theme="discord"] .chat-icons{color:var(--c-soft)}
 
@@ -603,6 +617,18 @@ body[data-chat-theme="discord"] .chat-meta{grid-area:1/2;margin:0}
 body[data-chat-theme="discord"] .chat-read{display:none}
 body[data-chat-theme="discord"] .chat-bubble{grid-column:1/-1;justify-self:start;padding:0;box-shadow:none;border-radius:8px}
 body[data-chat-theme="discord"] .chat-draft .chat-bubble{padding:5px 10px;margin-top:3px}
+/* ChatGPT：對方是沒有泡泡的整段文字，不顯示頭像、時間與已讀 */
+body[data-chat-theme="chatgpt"] .chat-avatar,body[data-chat-theme="chatgpt"] .chat-meta{display:none}
+body[data-chat-theme="chatgpt"] .chat-back{font-size:0}
+body[data-chat-theme="chatgpt"] .chat-back::before{content:"☰";font-size:20px}
+body[data-chat-theme="chatgpt"] .chat-name{font-size:0}
+body[data-chat-theme="chatgpt"] .chat-name::before{content:"ChatGPT";font-family:system-ui,sans-serif;font-size:17px}
+body[data-chat-theme="chatgpt"] .chat-body{gap:16px}
+body[data-chat-theme="chatgpt"] .chat-left{max-width:100%}
+body[data-chat-theme="chatgpt"] .chat-speaker{margin-left:0}
+body[data-chat-theme="chatgpt"] .chat-bubble{box-shadow:none}
+body[data-chat-theme="chatgpt"] .chat-left .chat-bubble{padding:0}
+
 /* 入場：氣泡浮現 */
 @keyframes chatBubbleIn{
   from{opacity:0;transform:translateY(10px) scale(.94)}
@@ -611,6 +637,10 @@ body[data-chat-theme="discord"] .chat-draft .chat-bubble{padding:5px 10px;margin
 .chat-msg.msg-enter{animation:chatBubbleIn .45s cubic-bezier(.22,1,.36,1)}
 .chat-msg.chat-right.msg-enter{transform-origin:bottom right}
 .chat-msg.chat-left.msg-enter{transform-origin:bottom left}
+/* ChatGPT 的回答由左往右逐字出現 */
+@keyframes chatStream{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+body[data-chat-theme="chatgpt"] .chat-left.msg-enter{animation:none}
+body[data-chat-theme="chatgpt"] .chat-left.msg-enter .chat-bubble{animation:chatStream .85s steps(12)}
 /* 對方輸入中：共用三個點，位置與動畫依各家軟體；LINE 沒有這個功能，所以不顯示 */
 .chat-typing,.chat-typing-bar,.chat-status .chat-dots{display:none}
 .chat-dots{display:inline-flex;gap:5px;align-items:center}
@@ -639,6 +669,10 @@ body[data-chat-theme="discord"] .is-typing .chat-typing-bar{visibility:visible}
 body[data-chat-theme="discord"] .chat-dots{gap:3px}
 body[data-chat-theme="discord"] .chat-dots i{width:6px;height:6px;background:var(--c-name);animation-name:chatDotGrow}
 body.is-tiny[data-chat-theme="discord"] .chat-typing-bar{display:none}
+/* ChatGPT：一顆會縮放的黑點 */
+body[data-chat-theme="chatgpt"] .chat-typing{display:flex}
+body[data-chat-theme="chatgpt"] .chat-typing .chat-speaker,body[data-chat-theme="chatgpt"] .chat-dots i+i{display:none}
+body[data-chat-theme="chatgpt"] .chat-dots i{width:14px;height:14px;animation-name:chatDotGrow}
 /* 生活情境題的輸入框做成聊天軟體的圓角列 */
 body[data-mode="life_situations"] .input-box input{border-radius:var(--c-input-radius)}
 body[data-mode="life_situations"] .hint-line{color:#4b5563}

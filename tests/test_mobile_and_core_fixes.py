@@ -466,7 +466,8 @@ class MobileAndCoreFixes(unittest.TestCase):
           return e && e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
         })"""
         places = {"line": [], "messenger": [".chat-typing"], "instagram": [".chat-typing"],
-                  "telegram": [".chat-status .chat-dots"], "discord": [".chat-typing-bar"]}
+                  "telegram": [".chat-status .chat-dots"], "discord": [".chat-typing-bar"],
+                  "chatgpt": [".chat-typing"]}
         pause_after_reply([["我", "在嗎？"], ["阿哲", "在喔。"]])
         for theme, expected in places.items():
             page.select_option("#chatThemeSelect", theme)

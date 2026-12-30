@@ -1189,6 +1189,7 @@ const CHAT_HEADER_ICONS = `<span class="chat-icons" aria-hidden="true">${[
   ["phone", '<path d="M6.5 3.5 9 4l1.2 4-2 1.8a13 13 0 0 0 6 6l1.8-2 4 1.2.5 2.5c-.3 1.8-1.8 3-3.5 3C10 20.5 3.5 14 3.5 7c0-1.7 1.2-3.2 3-3.5Z"/>'],
   ["video", '<rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 11 6-3.5v9l-6-3.5"/>'],
   ["menu", '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>'],
+  ["compose", '<path d="M11 4.5H7a3 3 0 0 0-3 3V17a3 3 0 0 0 3 3h9.5a3 3 0 0 0 3-3v-4M9.5 14.5l.6-3 7.2-7.2a1.7 1.7 0 0 1 2.4 2.4l-7.2 7.2Z"/>'],
   ["more", '<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3"/>'],
 ].map(([name, path]) => `<svg class="chat-icon-${name}" viewBox="0 0 24 24">${path}</svg>`).join("")}</span>`;
 

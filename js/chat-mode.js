@@ -10,6 +10,7 @@ export const CHAT_THEMES = [
   { key: "instagram", title: "Instagram" },
   { key: "telegram", title: "Telegram" },
   { key: "discord", title: "Discord" },
+  { key: "chatgpt", title: "ChatGPT" },
 ];
 
 export function normalizeChatTheme(key) {

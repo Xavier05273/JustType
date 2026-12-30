@@ -42,7 +42,7 @@ python3 serve.py 8092
 - 拆字提示：倉頡／嘸蝦米／速成 可切換，跟著打字進度更新
 - 標點寬容：半形與全形 `, . ! ? ; :` `，。！？；：` 互通
 - 注音組字期間不計分，誤入英文字母自動攔截清除並震動提示，無損保留練習進度
-- 生活情境題可切換聊天畫面主題：LINE、Messenger、Instagram、Telegram、Discord
+- 生活情境題可切換聊天畫面主題：LINE、Messenger、Instagram、Telegram、Discord、ChatGPT
 - 深色模式、首頁輪播選關
 
 ## 檔案
