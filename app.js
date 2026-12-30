@@ -41,6 +41,8 @@ import {
   buildChatState, chooseReply, choicePreview, remainingReplyChars, CHAT_THEMES, normalizeChatTheme
 } from "./js/chat-mode.js?v=1c0888b9b0";
 
+import { FEEDBACK_MAX, submitFeedback } from "./js/feedback.js?v=1c0888b9b0";
+
 // ---- DOM 選擇器與快取節點 ----
 const $ = (s) => document.querySelector(s);
 const homeView = $("#homeView");
@@ -88,6 +90,7 @@ const backHomeBtn = $("#backHomeBtn");
 const changeCustomTextBtn = $("#changeCustomTextBtn");
 const customTextOverlay = $("#customTextOverlay");
 const chatVersionOverlay = $("#chatVersionOverlay");
+const feedbackOverlay = $("#feedbackOverlay");
 const closeCustomTextBtn = $("#closeCustomTextBtn");
 const cancelCustomBtn = $("#cancelCustomBtn");
 const startCustomBtn = $("#startCustomBtn");
@@ -2614,6 +2617,7 @@ function updateInert() {
     document.getElementById("statsOverlay"),
     document.getElementById("customTextOverlay"),
     chatVersionOverlay,
+    feedbackOverlay,
     document.getElementById("boshiamyImportOverlay")
   ];
   const anyOpen = overlays.some((o) => o && !o.classList.contains("hidden"));
@@ -2632,6 +2636,7 @@ function initModalInertObserver() {
     document.getElementById("statsOverlay"),
     document.getElementById("customTextOverlay"),
     chatVersionOverlay,
+    feedbackOverlay,
     document.getElementById("boshiamyImportOverlay")
   ];
   if (typeof MutationObserver !== "undefined") {
@@ -2643,7 +2648,78 @@ function initModalInertObserver() {
   updateInert();
 }
 
+// ---- 意見回饋 ----
+function showFeedbackMsg(id, text) {
+  for (const key of ["#feedbackError", "#feedbackStatus"]) {
+    const el = $(key);
+    el.textContent = key === id ? text : "";
+    el.classList.toggle("hidden", key !== id);
+  }
+  $("#feedbackText").classList.toggle("is-invalid", id === "#feedbackError");
+}
+
+function updateFeedbackCount() {
+  $("#feedbackCount").textContent = `${$("#feedbackText").value.trim().length} / ${FEEDBACK_MAX} 字`;
+}
+
+function openFeedback() {
+  showFeedbackMsg(null);
+  updateFeedbackCount();
+  feedbackOverlay.classList.remove("hidden");
+  $("#feedbackText").focus();
+}
+
+// 關閉時保留已輸入的內容，不小心點到外面也不會白打
+function closeFeedback() {
+  feedbackOverlay.classList.add("hidden");
+  updateInert(); // 先解除背景的 inert，焦點才移得回去
+  if (practiceView.classList.contains("hidden")) $("#feedbackBtn").focus();
+  else focusCurrent();
+}
+
+function bindFeedback() {
+  const input = $("#feedbackText");
+  $("#feedbackBtn").addEventListener("click", openFeedback);
+  $("#closeFeedbackBtn").addEventListener("click", closeFeedback);
+  $("#cancelFeedbackBtn").addEventListener("click", closeFeedback);
+  feedbackOverlay.addEventListener("click", (e) => {
+    if (e.target === feedbackOverlay) closeFeedback();
+  });
+  input.addEventListener("input", () => {
+    showFeedbackMsg(null);
+    updateFeedbackCount();
+  });
+  $("#feedbackForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (input.readOnly) return; // 送出中
+    if (!text || text.length > FEEDBACK_MAX) {
+      showFeedbackMsg("#feedbackError", text ? `內容太長，請縮短到 ${FEEDBACK_MAX} 字以內` : "請先輸入評論或問題");
+      input.focus();
+      return;
+    }
+    const submitBtn = $("#submitFeedbackBtn");
+    submitBtn.disabled = input.readOnly = true;
+    submitBtn.textContent = "送出中…";
+    showFeedbackMsg(null);
+    try {
+      await submitFeedback({
+        text, device: $("#feedbackDevice").value, browser: $("#feedbackBrowser").value, website: $("#feedbackWebsite").value
+      });
+      input.value = "";
+      updateFeedbackCount();
+      showFeedbackMsg("#feedbackStatus", "已收到，謝謝你的回饋！");
+    } catch (error) {
+      showFeedbackMsg("#feedbackError", error.message);
+    } finally {
+      submitBtn.disabled = input.readOnly = false;
+      submitBtn.textContent = "送出";
+    }
+  });
+}
+
 function bindGlobal() {
+  bindFeedback();
   initModalInertObserver();
   bindDecompWheel();
   const themeBtn = $("#themeToggleBtn");
@@ -3210,6 +3286,10 @@ function bindGlobal() {
       if (e.isComposing || (state && state.composing) || e.keyCode === 229) return;
       if (boshiamyImportOverlay && !boshiamyImportOverlay.classList.contains("hidden")) {
         closeBoshiamyModal();
+        return;
+      }
+      if (!feedbackOverlay.classList.contains("hidden")) {
+        closeFeedback();
         return;
       }
       if (!chatVersionOverlay.classList.contains("hidden")) {

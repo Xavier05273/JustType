@@ -2,7 +2,7 @@
 
 > 🌐 **線上體驗**：[https://justtype.tw](https://justtype.tw)
 
-輕量、無後端、解壓就能跑，免安裝開啟即用。共 959 題。
+輕量、解壓就能跑，練習功能不需要後端，免安裝開啟即用。共 959 題。
 
 ## 模式
 
@@ -45,6 +45,7 @@ python3 serve.py 8092
 - 注音組字期間不計分，誤入英文字母自動攔截清除並震動提示，無損保留練習進度
 - 生活情境題 Beta 可切換聊天畫面主題：LINE、Messenger、Instagram、Telegram、Discord、ChatGPT
 - 深色模式、首頁輪播選關
+- 意見回饋：右上角「訊息 !」按鈕，免帳號直接送出，可選填裝置與瀏覽器類型
 
 ## 檔案
 
@@ -55,6 +56,7 @@ python3 serve.py 8092
 - `build_zhuyin.py` — 重建注音字庫（全字庫 CNS11643）
 - `build_legal_docs.py` — 從官方網站重建法律公文題庫
 - `stamp_version.py` — 替樣式與程式檔網址加上版本號（合併到 `main` 後自動執行）
+- `feedback-worker/` — 意見回饋的接收端（Cloudflare Worker + D1），與網站分開部署
 - `serve.py`、`serve.sh` — 靜態伺服器
 - `validate_queue.js` — 抽題回歸門（`node validate_queue.js`）
 
