@@ -265,8 +265,7 @@
       <h2 id="feedbackTitle">意見回饋</h2>
       <button id="closeFeedbackBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
     </div>
-    <label class="custom-modal-sub" for="feedbackText">想說的評論，或遇到的問題：</label>
-    <textarea id="feedbackText" class="custom-textarea" rows="6" aria-describedby="feedbackError" placeholder="例如：希望增加某種題目，或在哪個畫面、做了什麼之後出現問題"></textarea>
+    <textarea id="feedbackText" aria-label="評論或問題" class="custom-textarea" rows="6" aria-describedby="feedbackError" placeholder="例如：希望增加某種題目，或在哪個畫面、做了什麼之後出現問題"></textarea>
     <div class="custom-meta-row"><span id="feedbackCount"></span></div>
     <div class="feedback-env">
       <label>裝置類型（選填）
@@ -291,7 +290,6 @@
       </label>
     </div>
     <input id="feedbackWebsite" class="hidden" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
-    <p class="feedback-note">不需要帳號，內容只有開發者看得到。請不要填寫密碼等私密資料。</p>
     <div id="feedbackError" class="custom-error hidden" role="alert"></div>
     <div id="feedbackStatus" class="feedback-status hidden" role="status"></div>
     <div class="modal-actions">
