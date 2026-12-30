@@ -4,8 +4,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "d1_databases": [
-    // database_id 於建立資料庫後填入
-    { "binding": "DB", "database_name": "justtype-feedback", "database_id": "" }
+    { "binding": "DB", "database_name": "justtype-feedback", "database_id": "8a77e7b2-bc43-4da3-8562-7938233c6203" }
   ],
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "5273", "simple": { "limit": 3, "period": 60 } }

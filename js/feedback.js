@@ -1,7 +1,7 @@
 // js/feedback.js — 使用者回饋，送到 feedback-worker/ 的接收端
 
-// 接收端網址，部署後填入；空字串時一律回報送出失敗
-const ENDPOINT = "";
+// 接收端網址
+const ENDPOINT = "https://justtype-feedback.justtype.workers.dev/";
 
 export const FEEDBACK_MAX = 2000;
 
