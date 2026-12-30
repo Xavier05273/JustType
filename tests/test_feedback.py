@@ -1,18 +1,19 @@
-"""意見回饋：按鈕、表單檢查，以及帶到 GitHub 的內容。
+"""意見回饋：按鈕、表單檢查，以及送出成功與失敗的顯示。
 
 用法：python3 tests/test_feedback.py（需要 playwright）
 """
+import re
 import sys
 import threading
 import unittest
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlsplit
 
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
+SOURCE = (ROOT / "js/feedback.js").read_text(encoding="utf-8")
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -35,11 +36,23 @@ class Feedback(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def open(self, **options):
+    def open(self, status=201, **options):
         context = self.browser.new_context(service_workers="block", **options)
         self.addCleanup(context.close)
-        # 測試不連到真正的 GitHub
-        context.route("https://github.com/**", lambda route: route.fulfill(body="github"))
+        self.sent = []
+
+        def receive(route):
+            self.sent.append(route.request.post_data_json)
+            if status:
+                route.fulfill(status=status, json={}, headers={"Access-Control-Allow-Origin": "*"})
+            else:
+                route.abort()
+
+        # 測試不連到真正的接收端
+        context.route("**/js/feedback.js*", lambda route: route.fulfill(
+            content_type="text/javascript",
+            body=re.sub(r'const ENDPOINT = ".*?";', 'const ENDPOINT = "/fake-feedback";', SOURCE)))
+        context.route("**/fake-feedback", receive)
         page = context.new_page()
         page.goto(f"http://127.0.0.1:{self.server.server_port}/")
         page.wait_for_selector(".mode-card.is-center")
@@ -47,53 +60,37 @@ class Feedback(unittest.TestCase):
         page.wait_for_selector("#feedbackOverlay:not(.hidden)")
         return page
 
-    def submit(self, page):
-        with page.expect_popup() as popup:
-            page.click("#feedbackForm [type=submit]")
-        popup.value.wait_for_url("https://github.com/**")
-        return popup.value.url
-
-    def test_optional_fields_are_included_when_chosen(self):
+    def test_sends_text_and_optional_fields(self):
         page = self.open()
         text = "打字 & 換題 #1 會卡住\n第二行 100%"
         page.fill("#feedbackText", text)
         page.select_option("#feedbackDevice", "手機")
         page.select_option("#feedbackBrowser", "Safari")
-        url = urlsplit(self.submit(page))
-        query = parse_qs(url.query)
-        self.assertEqual(url.path, "/Xavier05273/JustType/issues/new")
-        self.assertEqual(query["title"], ["回饋：打字 & 換題 #1 會卡住"])
-        self.assertEqual(query["body"], [text + "\n\n---\n裝置：手機\n瀏覽器：Safari"])
-        self.assertIn("按下送出", page.text_content("#feedbackStatus"))
+        page.click("#submitFeedbackBtn")
+        page.wait_for_selector("#feedbackStatus:not(.hidden)")
+        self.assertEqual(self.sent, [{"text": text, "device": "手機", "browser": "Safari", "website": ""}])
+        self.assertIn("已收到", page.text_content("#feedbackStatus"))
+        self.assertEqual(page.input_value("#feedbackText"), "")
 
-    def test_optional_fields_can_be_skipped(self):
-        page = self.open()
-        page.fill("#feedbackText", "很好用")
-        self.assertEqual(parse_qs(urlsplit(self.submit(page)).query)["body"], ["很好用"])
+    def test_failure_is_shown_and_text_is_kept(self):
+        for status, message in ((500, "沒有送出成功"), (429, "稍後再試"), (0, "沒有送出成功")):
+            with self.subTest(status=status):
+                page = self.open(status=status)
+                page.fill("#feedbackText", "很好用")
+                page.click("#submitFeedbackBtn")
+                page.wait_for_selector("#feedbackError:not(.hidden)")
+                self.assertIn(message, page.text_content("#feedbackError"))
+                self.assertTrue(page.is_hidden("#feedbackStatus"))
+                self.assertEqual(page.input_value("#feedbackText"), "很好用")
+                self.assertTrue(page.is_enabled("#submitFeedbackBtn"))
 
     def test_empty_and_too_long_are_rejected(self):
         page = self.open()
-        for text, message in (("  \n ", "請先輸入"), ("字" * 451, "內容太長")):
+        for text, message in (("  \n ", "請先輸入"), ("字" * 2001, "內容太長")):
             page.fill("#feedbackText", text)
-            page.click("#feedbackForm [type=submit]")
+            page.click("#submitFeedbackBtn")
             self.assertIn(message, page.text_content("#feedbackError"))
-        self.assertEqual(len(page.context.pages), 1)
-
-    def test_longest_text_fits_github_url_limit(self):
-        page = self.open()
-        page.fill("#feedbackText", "字" * 450)
-        page.select_option("#feedbackDevice", "電腦")
-        page.select_option("#feedbackBrowser", "Samsung Internet")
-        # 未登入時 GitHub 會把整個網址再編碼一次，放進登入頁的 return_to
-        self.assertLess(len(quote(self.submit(page), safe="")), 8000)
-
-    def test_blocked_popup_is_not_reported_as_opened(self):
-        page = self.open()
-        page.evaluate("() => { window.open = () => null; }")
-        page.fill("#feedbackText", "很好用")
-        page.click("#feedbackForm [type=submit]")
-        self.assertIn("擋下", page.text_content("#feedbackError"))
-        self.assertTrue(page.is_hidden("#feedbackStatus"))
+        self.assertEqual(self.sent, [])
 
     def test_closing_keeps_draft_and_restores_focus(self):
         page = self.open()

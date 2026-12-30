@@ -1,24 +1,25 @@
-// js/feedback.js — 使用者回饋
-// 本站沒有後端：把填好的內容帶到 GitHub 的新增 Issue 頁，由使用者在那裡按下送出。
-// 日後要改送到別處，只需替換 submitFeedback。
+// js/feedback.js — 使用者回饋，送到 feedback-worker/ 的接收端
 
-const ISSUE_URL = "https://github.com/Xavier05273/JustType/issues/new";
+// 接收端網址，部署後填入；空字串時一律回報送出失敗
+const ENDPOINT = "";
 
-// 內容會編碼進網址（未登入時 GitHub 還會再編碼一次，一個中文字佔 15 個字元），太長會被 GitHub 拒收
-export const FEEDBACK_MAX = 450;
+export const FEEDBACK_MAX = 2000;
 
-export function buildFeedbackUrl({ text, device, browser }) {
-  const firstLine = Array.from(text.split("\n")[0].trim());
-  const title = "回饋：" + firstLine.slice(0, 20).join("") + (firstLine.length > 20 ? "…" : "");
-  const env = [device && `裝置：${device}`, browser && `瀏覽器：${browser}`].filter(Boolean);
-  const body = env.length ? `${text}\n\n---\n${env.join("\n")}` : text;
-  return `${ISSUE_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-}
-
-// 回傳是否成功開啟新分頁；開啟不等於送達，畫面文字不可寫成「已送出」
-export function submitFeedback(feedback) {
-  const tab = window.open(buildFeedbackUrl(feedback), "_blank");
-  if (!tab) return false;
-  tab.opener = null;
-  return true;
+// 接收端確認存好才算成功；失敗時丟出可直接顯示的訊息
+export async function submitFeedback(feedback, endpoint = ENDPOINT) {
+  let status = 0;
+  if (endpoint) {
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(feedback),
+        signal: AbortSignal.timeout(15000)
+      });
+      status = res.status;
+    } catch { /* 斷線或逾時，status 維持 0 */ }
+  }
+  if (status === 201) return;
+  if (status === 429) throw new Error("目前送出的回饋太多，請稍後再試。內容還在，不用重打。");
+  throw new Error("沒有送出成功，請檢查網路後再試一次。內容還在，不用重打。");
 }

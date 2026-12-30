@@ -2689,17 +2689,32 @@ function bindFeedback() {
     showFeedbackMsg(null);
     updateFeedbackCount();
   });
-  $("#feedbackForm").addEventListener("submit", (e) => {
+  $("#feedbackForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const text = input.value.trim();
+    if (input.readOnly) return; // 送出中
     if (!text || text.length > FEEDBACK_MAX) {
       showFeedbackMsg("#feedbackError", text ? `內容太長，請縮短到 ${FEEDBACK_MAX} 字以內` : "請先輸入評論或問題");
       input.focus();
       return;
     }
-    const opened = submitFeedback({ text, device: $("#feedbackDevice").value, browser: $("#feedbackBrowser").value });
-    if (opened) showFeedbackMsg("#feedbackStatus", "已在新分頁開啟 GitHub，請到那裡按下送出，我們才會收到。");
-    else showFeedbackMsg("#feedbackError", "瀏覽器擋下了新分頁，請允許本站開啟彈出視窗後再試一次");
+    const submitBtn = $("#submitFeedbackBtn");
+    submitBtn.disabled = input.readOnly = true;
+    submitBtn.textContent = "送出中…";
+    showFeedbackMsg(null);
+    try {
+      await submitFeedback({
+        text, device: $("#feedbackDevice").value, browser: $("#feedbackBrowser").value, website: $("#feedbackWebsite").value
+      });
+      input.value = "";
+      updateFeedbackCount();
+      showFeedbackMsg("#feedbackStatus", "已收到，謝謝你的回饋！");
+    } catch (error) {
+      showFeedbackMsg("#feedbackError", error.message);
+    } finally {
+      submitBtn.disabled = input.readOnly = false;
+      submitBtn.textContent = "送出";
+    }
   });
 }
 

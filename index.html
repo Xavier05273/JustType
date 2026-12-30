@@ -290,11 +290,12 @@
         </select>
       </label>
     </div>
-    <p class="feedback-note">按下後會開啟 GitHub 並帶入以上內容，登入後在那裡送出才算完成。送出的內容會公開。</p>
+    <input id="feedbackWebsite" class="hidden" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
+    <p class="feedback-note">不需要帳號，內容只有開發者看得到。請不要填寫密碼等私密資料。</p>
     <div id="feedbackError" class="custom-error hidden" role="alert"></div>
     <div id="feedbackStatus" class="feedback-status hidden" role="status"></div>
     <div class="modal-actions">
-      <button class="btn primary" type="submit">前往 GitHub 送出</button>
+      <button id="submitFeedbackBtn" class="btn primary" type="submit">送出</button>
       <button id="cancelFeedbackBtn" class="btn" type="button">取消</button>
     </div>
   </form>
