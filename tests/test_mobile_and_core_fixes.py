@@ -468,6 +468,8 @@ class MobileAndCoreFixes(unittest.TestCase):
         messages = "() => [...document.querySelectorAll('.chat-msg .chat-bubble')].map((b) => b.querySelector('img') ? b.querySelector('img').alt : b.textContent)"
         self.assertEqual(page.evaluate(messages), ["在嗎", "回我一下", "照片", "怎樣", "快講"], "對方連講幾句都要出現才輪到玩家")
         self.assertEqual(page.locator(".chat-choice").all_inner_texts(), ["沒事\n掰掰", "借我錢"])
+        rows = page.locator(".chat-choice").nth(0).locator("div").evaluate_all("els => els.map((e) => e.getBoundingClientRect()).map((r) => [r.top, r.bottom])")
+        self.assertGreaterEqual(rows[1][0], rows[0][1], "選項裡每則訊息各自一個泡泡，不並排")
         elapsed = "() => getState().elapsed"
         before = page.evaluate(elapsed)
         page.wait_for_timeout(600)
