@@ -11,6 +11,7 @@ export const LS_ONKB = "tp-lite-onkb-show-v1";
 export const LS_LAYOUT = "tp-lite-onkb-layout-v1";
 export const LS_DECOMP = "tp-lite-decomp-method-v1";
 export const LS_CUSTOM_TEXT = "tp-lite-custom-text-v1";
+export const LS_CHAT_THEME = "tp-lite-chat-theme-v1"; // 生活情境題的聊天畫面主題
 export const LS_SETTLE_COUNT = "tp-lite-settle-counts-v1"; // 各模式結算目標題數
 
 // Standard ANSI Physical Keyboard Layout (5 rows, exact 15.0u width per row).

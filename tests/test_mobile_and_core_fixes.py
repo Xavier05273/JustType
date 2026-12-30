@@ -409,6 +409,36 @@ class MobileAndCoreFixes(unittest.TestCase):
             }"""))
             page.keyboard.insert_text(page.locator(".char.current").text_content())
 
+    def test_chat_theme_switch_keeps_typing_progress(self):
+        page = self.open(**PHONE)
+        select = page.locator("#chatThemeSelect")
+        page.evaluate("() => startRound('words')")
+        self.assertFalse(select.is_visible(), "其他題型不顯示聊天主題選單")
+        page.evaluate("() => startRound('life_situations')")
+        self.assertEqual(select.input_value(), "line")
+        page.wait_for_function("() => document.querySelector('.chat-draft')")
+        page.keyboard.insert_text(page.locator(".chat-draft .char.current").text_content())
+        progress = "() => [getState().totalTyped, getState().lineIdx, document.querySelector('#inputBox input').value]"
+        before = page.evaluate(progress)
+        background = "() => getComputedStyle(document.querySelector('.chat-body')).background"
+        looks = {page.evaluate(background + " + getComputedStyle(document.querySelector('.chat-draft .chat-bubble')).background")}
+        themes = select.locator("option").evaluate_all("els => els.map((e) => e.value)")
+        for theme in themes[1:]:
+            select.select_option(theme)
+            looks.add(page.evaluate(background + " + getComputedStyle(document.querySelector('.chat-draft .chat-bubble')).background"))
+            self.assertEqual(page.evaluate(progress), before)
+            self.assertTrue(page.evaluate("() => document.activeElement === document.querySelector('#inputBox input')"))
+            self.assertTrue(page.evaluate(VISIBLE_JS), theme)
+            self.assertFalse(page.evaluate("() => document.querySelector('#practiceView').scrollWidth > innerWidth"), theme)
+        self.assertEqual(len(looks), len(themes), "每個主題的外觀都要不同")
+        page.reload()
+        page.wait_for_selector(".mode-card")
+        self.assertEqual(page.evaluate("() => document.body.dataset.chatTheme"), themes[-1])
+        page.evaluate("() => localStorage.setItem('tp-lite-chat-theme-v1', '\"unknown\"')")
+        page.reload()
+        page.wait_for_selector(".mode-card")
+        self.assertEqual(page.evaluate("() => document.body.dataset.chatTheme"), "line")
+
     def test_english_protection_keeps_target_english(self):
         page = self.open()
         self.start_custom(page, "使用AI工具，hello world 很方便VIP卡片")

@@ -1,9 +1,23 @@
-// js/chat-mode.js — 生活情境題（LINE 回合對話）解析與狀態機
+// js/chat-mode.js — 生活情境題（回合對話）解析、狀態機與聊天畫面主題
 
 import { ME } from "./constants.js?v=4fa94b1688";
 
+// 聊天畫面主題：只影響外觀，配色與排版在 style.css 的 body[data-chat-theme="…"]。
+// 要新增主題，在這裡加一筆，再到 style.css 補一組同名的樣式。
+export const CHAT_THEMES = [
+  { key: "line", title: "LINE" },
+  { key: "messenger", title: "Messenger" },
+  { key: "instagram", title: "Instagram" },
+  { key: "telegram", title: "Telegram" },
+  { key: "discord", title: "Discord" },
+];
+
+export function normalizeChatTheme(key) {
+  return CHAT_THEMES.some((t) => t.key === key) ? key : CHAT_THEMES[0].key;
+}
+
 /**
- * 解析 LINE 對話文本：
+ * 解析對話文本：
  * 格式如 "阿哲：……我：……"
  * 匹配以「名字：」開頭的發言段落
  */

@@ -3,7 +3,7 @@
 
 import {
   LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_LAYOUT, LS_DECOMP,
-  LS_CUSTOM_TEXT, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
+  LS_CUSTOM_TEXT, LS_CHAT_THEME, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
   CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, PUNCT_MAP, ROUND_TARGET, MODES,
   LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
 } from "./js/constants.js?v=4fa94b1688";
@@ -37,7 +37,7 @@ import {
   updateDecompWheelCardText, setDecompWheelChar, bindDecompWheelEvents
 } from "./js/decomp-wheel.js?v=4fa94b1688";
 
-import { parseChatMessages, buildChatState } from "./js/chat-mode.js?v=4fa94b1688";
+import { parseChatMessages, buildChatState, CHAT_THEMES, normalizeChatTheme } from "./js/chat-mode.js?v=4fa94b1688";
 
 // ---- DOM 選擇器與快取節點 ----
 const $ = (s) => document.querySelector(s);
@@ -57,6 +57,7 @@ const layoutLabel = $("#layoutLabel");
 const onKeyboardWrap = $("#onKeyboardWrap");
 const onKeyboard = $("#onKeyboard");
 const layoutSelect = $("#layoutSelect");
+const chatThemeSelect = $("#chatThemeSelect");
 const cangjieHint = $("#cangjieHint");
 const statsOverlay = $("#statsOverlay");
 const boshiamyImportOverlay = $("#boshiamyImportOverlay");
@@ -167,7 +168,7 @@ function effectiveStats(totalTyped, totalCorrect, rawSec, totalKeys) {
   return { sec: effSec, rawSec: rawSec || 0, wpm, cpm, acc, anomalous, totalTyped, totalCorrect, totalKeys: keys };
 }
 
-// ---- 生活情境題（LINE）回合排程 ----
+// ---- 生活情境題回合排程 ----
 function lifeSchedule(fn, ms) {
   if (state.animTimer) clearTimeout(state.animTimer);
   state.animTimer = setTimeout(() => {
@@ -255,6 +256,13 @@ function toggleTheme() {
   const next = cur === "dark" ? "light" : "dark";
   saveJSON(LS_THEME, next);
   applyTheme(next);
+}
+
+// 只換 body 上的標記，不重畫對話，打到一半切換也不會影響輸入與計分
+function applyChatTheme(key) {
+  const theme = normalizeChatTheme(key);
+  document.body.dataset.chatTheme = theme;
+  chatThemeSelect.value = theme;
 }
 
 function applyFontSize(size) {
@@ -852,7 +860,7 @@ function startRound(modeKey) {
   document.body.dataset.mode = modeKey;
   let titleText = mode ? mode.title : (isBottlenecks ? "卡鍵專項" : modeKey);
   if (modeKey === "life_situations") {
-    titleText = `${mode.title} · ${item.title || "LINE 對話"}`;
+    titleText = item.title ? `${mode.title} · ${item.title}` : mode.title;
   } else if (isCustom && item.title && item.title !== mode.title) {
     titleText = `${mode.title} · ${item.title}`;
   } else if (isBottlenecks) {
@@ -1175,6 +1183,15 @@ function createPracticeInput() {
   return inp;
 }
 
+// 各家聊天軟體右上角的按鈕；每個主題顯示哪幾個由樣式決定
+const CHAT_HEADER_ICONS = `<span class="chat-icons" aria-hidden="true">${[
+  ["search", '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/>'],
+  ["phone", '<path d="M6.5 3.5 9 4l1.2 4-2 1.8a13 13 0 0 0 6 6l1.8-2 4 1.2.5 2.5c-.3 1.8-1.8 3-3.5 3C10 20.5 3.5 14 3.5 7c0-1.7 1.2-3.2 3-3.5Z"/>'],
+  ["video", '<rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 11 6-3.5v9l-6-3.5"/>'],
+  ["menu", '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>'],
+  ["more", '<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3"/>'],
+].map(([name, path]) => `<svg class="chat-icon-${name}" viewBox="0 0 24 24">${path}</svg>`).join("")}</span>`;
+
 function renderPractice() {
   clearKeyError(onKeyboard, state);
   const box = $("#targetBox");
@@ -1183,7 +1200,6 @@ function renderPractice() {
   const isChat = state.modeKey === "life_situations";
   if (isChat) {
     box.className = "target-box chat-target";
-    box.dataset.platform = "line";
     const now = new Date();
     const hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
     const segs = state.chatSegs || [];
@@ -1191,7 +1207,7 @@ function renderPractice() {
     const who = opp ? opp.speaker : "對方";
     const header = document.createElement("div");
     header.className = "chat-header";
-    header.innerHTML = `<span class="chat-back">‹</span><span class="chat-avatar">${escapeHtml(who.slice(0, 1))}</span><span class="chat-name">${escapeHtml(who)}</span><span class="chat-icons">☎ ▸</span>`;
+    header.innerHTML = `<span class="chat-back">‹</span><span class="chat-avatar">${escapeHtml(who.slice(0, 1))}</span><span class="chat-title"><span class="chat-name">${escapeHtml(who)}</span><span class="chat-status"></span></span>${CHAT_HEADER_ICONS}`;
     box.appendChild(header);
     const body = document.createElement("div");
     body.className = "chat-body";
@@ -1200,67 +1216,54 @@ function renderPractice() {
     const visible = state.chatVisible || 0;
     let ui = 0;
     const lineOf = segs.map((s) => (s.isMe ? ui++ : -1));
-    const makeChar = (uiIdx, ci, ch) => {
-      const s = document.createElement("span");
-      s.className = "char pending";
-      s.dataset.line = uiIdx; s.dataset.pos = ci;
-      s.textContent = ch === " " ? "\u00a0" : ch;
-      return s;
+    const el = (cls, text) => {
+      const node = document.createElement("div");
+      node.className = cls;
+      if (text) node.textContent = text;
+      return node;
     };
-    const renderUserBubble = (seg, uiIdx, cls) => {
-      const msg = document.createElement("div");
-      msg.className = "chat-msg chat-right" + (cls ? " " + cls : "");
-      const bubble = document.createElement("div");
-      bubble.className = "chat-bubble";
-      Array.from(seg.text).forEach((ch, ci) => bubble.appendChild(makeChar(uiIdx, ci, ch)));
-      msg.appendChild(bubble);
-      if (cls !== "chat-draft") {
-        const meta = document.createElement("div");
-        meta.className = "chat-meta";
-        meta.textContent = "已讀 " + hhmm;
-        msg.appendChild(meta);
+    // 每則訊息的結構在所有主題都一樣（頭像、名稱、泡泡、時間），由樣式決定顯示哪些、怎麼排
+    const addMessage = (isMe, speaker, bubble, cls, withMeta) => {
+      const msg = el(`chat-msg ${isMe ? "chat-right" : "chat-left"}${cls ? " " + cls : ""}`);
+      const main = el("chat-main");
+      main.append(el("chat-speaker", speaker), bubble);
+      if (withMeta) {
+        const meta = el("chat-meta");
+        meta.innerHTML = `${isMe ? '<span class="chat-read"></span>' : ""}<span class="chat-time">${hhmm}</span>`;
+        main.appendChild(meta);
       }
+      msg.append(el("chat-pic", speaker.slice(0, 1)), main);
       body.appendChild(msg);
+    };
+    const addUserMessage = (text, uiIdx, cls) => {
+      const bubble = el("chat-bubble");
+      Array.from(text).forEach((ch, ci) => {
+        const s = document.createElement("span");
+        s.className = "char pending";
+        s.dataset.line = uiIdx; s.dataset.pos = ci;
+        s.textContent = ch === " " ? "\u00a0" : ch;
+        bubble.appendChild(s);
+      });
+      addMessage(true, ME, bubble, cls, cls !== "chat-draft");
     };
     for (let si = 0; si < visible && si < segs.length; si++) {
       const seg = segs[si];
       const entering = si === visible - 1 && (phase === ANIMATION_PHASE.OPPONENT_ENTERING || phase === ANIMATION_PHASE.USER_SENT);
-      if (seg.isMe) {
-        renderUserBubble(seg, lineOf[si], entering ? "msg-enter" : "");
-      } else {
-        const msg = document.createElement("div");
-        msg.className = "chat-msg chat-left" + (entering ? " msg-enter" : "");
-        const name = document.createElement("div");
-        name.className = "chat-speaker";
-        name.textContent = seg.speaker;
-        msg.appendChild(name);
-        const bubble = document.createElement("div");
-        bubble.className = "chat-bubble chat-static";
-        bubble.textContent = seg.text;
-        msg.appendChild(bubble);
-        const meta = document.createElement("div");
-        meta.className = "chat-meta";
-        meta.textContent = hhmm;
-        msg.appendChild(meta);
-        body.appendChild(msg);
-      }
+      const cls = entering ? "msg-enter" : "";
+      if (seg.isMe) addUserMessage(seg.text, lineOf[si], cls);
+      else addMessage(false, seg.speaker || who, el("chat-bubble chat-static", seg.text), cls, true);
     }
     if (phase === ANIMATION_PHASE.USER_TYPING && state.lineIdx < state.lines.length) {
-      renderUserBubble({ text: state.lines[state.lineIdx] }, state.lineIdx, "chat-draft");
+      addUserMessage(state.lines[state.lineIdx], state.lineIdx, "chat-draft");
     }
     if (phase === ANIMATION_PHASE.PAUSE_BRIEF) {
-      const msg = document.createElement("div");
-      msg.className = "chat-msg chat-left";
-      const bubble = document.createElement("div");
-      bubble.className = "chat-bubble chat-typing";
+      const bubble = el("chat-bubble chat-typing");
       bubble.innerHTML = "<span></span><span></span><span></span>";
-      msg.appendChild(bubble);
-      body.appendChild(msg);
+      addMessage(false, who, bubble, "", false);
     }
     body.scrollTop = body.scrollHeight;
   } else {
     box.className = "target-box";
-    box.removeAttribute("data-platform");
     box.scrollTop = 0;
     state.lines.forEach((line, li) => {
       const div = document.createElement("div");
@@ -3269,12 +3272,24 @@ function bindGlobal() {
       onLayoutChanged(e.target.value);
     });
   }
+
+  chatThemeSelect.addEventListener("change", (e) => {
+    saveJSON(LS_CHAT_THEME, e.target.value);
+    applyChatTheme(e.target.value);
+    // 各主題的訊息高度不同，先回到最新一則，再確保正在打的字看得到
+    const chatBody = document.querySelector(".chat-body");
+    if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
+    scrollTargetIntoView();
+    focusCurrent();
+  });
 }
 
 // ---- 應用初始化入口 ----
 async function init() {
   applyTheme(getSavedTheme());
   applyFontSize(loadJSON(LS_FONT, "md"));
+  chatThemeSelect.replaceChildren(...CHAT_THEMES.map((t) => new Option(t.title, t.key)));
+  applyChatTheme(loadJSON(LS_CHAT_THEME, null));
 
   if (window.matchMedia) {
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
