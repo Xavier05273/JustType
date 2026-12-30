@@ -3,7 +3,7 @@
 
 import {
   LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_LAYOUT, LS_DECOMP,
-  LS_CUSTOM_TEXT, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
+  LS_CUSTOM_TEXT, LS_CHAT_THEME, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
   CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, PUNCT_MAP, ROUND_TARGET, MODES,
   LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
 } from "./js/constants.js?v=4fa94b1688";
@@ -37,7 +37,9 @@ import {
   updateDecompWheelCardText, setDecompWheelChar, bindDecompWheelEvents
 } from "./js/decomp-wheel.js?v=4fa94b1688";
 
-import { parseChatMessages, buildChatState } from "./js/chat-mode.js?v=4fa94b1688";
+import {
+  buildChatState, chooseReply, choicePreview, remainingReplyChars, CHAT_THEMES, normalizeChatTheme
+} from "./js/chat-mode.js?v=4fa94b1688";
 
 // ---- DOM 選擇器與快取節點 ----
 const $ = (s) => document.querySelector(s);
@@ -57,6 +59,7 @@ const layoutLabel = $("#layoutLabel");
 const onKeyboardWrap = $("#onKeyboardWrap");
 const onKeyboard = $("#onKeyboard");
 const layoutSelect = $("#layoutSelect");
+const chatThemeSelect = $("#chatThemeSelect");
 const cangjieHint = $("#cangjieHint");
 const statsOverlay = $("#statsOverlay");
 const boshiamyImportOverlay = $("#boshiamyImportOverlay");
@@ -84,6 +87,7 @@ const WEAKNESS_TOP = 10; // 統計視窗列出的字數，也是一次練習的�
 const backHomeBtn = $("#backHomeBtn");
 const changeCustomTextBtn = $("#changeCustomTextBtn");
 const customTextOverlay = $("#customTextOverlay");
+const chatVersionOverlay = $("#chatVersionOverlay");
 const closeCustomTextBtn = $("#closeCustomTextBtn");
 const cancelCustomBtn = $("#cancelCustomBtn");
 const startCustomBtn = $("#startCustomBtn");
@@ -167,7 +171,40 @@ function effectiveStats(totalTyped, totalCorrect, rawSec, totalKeys) {
   return { sec: effSec, rawSec: rawSec || 0, wpm, cpm, acc, anomalous, totalTyped, totalCorrect, totalKeys: keys };
 }
 
-// ---- 生活情境題（LINE）回合排程 ----
+// ---- 生活情境題回合排程 ----
+// life_situations 是舊版（40 題 LINE 對話），life_stories 是新版 Beta（可選回覆的劇情）
+function isChatMode(modeKey) {
+  return modeKey === "life_situations" || modeKey === "life_stories";
+}
+
+function isChatBeta() {
+  return state.modeKey === "life_stories";
+}
+
+// 舊版流程維持 Beta 推出前的樣子；新版轉正後，這三個函數與 isChatBeta 的判斷可以整段刪除
+function oldOpponentEnter() {
+  const next = state.chatSegs[state.chatVisible];
+  if (!next || next.isMe) return oldUserTyping();
+  state.chatVisible++;
+  lifePhase(ANIMATION_PHASE.OPPONENT_ENTERING);
+  lifeSchedule(oldUserTyping, 1000);
+}
+
+function oldUserTyping() {
+  if (state.lineIdx >= state.lines.length) lifeCompleted();
+  else lifeUserTyping();
+}
+
+function oldUserSent() {
+  state.chatVisible++;
+  state.lineIdx++;
+  lifePhase(ANIMATION_PHASE.USER_SENT);
+  lifeSchedule(() => {
+    lifePhase(ANIMATION_PHASE.PAUSE_BRIEF);
+    lifeSchedule(oldOpponentEnter, 1300);
+  }, 1100);
+}
+
 function lifeSchedule(fn, ms) {
   if (state.animTimer) clearTimeout(state.animTimer);
   state.animTimer = setTimeout(() => {
@@ -178,50 +215,102 @@ function lifeSchedule(fn, ms) {
 }
 
 function lifeKick() {
-  if (!state || state.modeKey !== "life_situations") return;
-  state.animationPhase = ANIMATION_PHASE.IDLE;
-  renderPractice();
-  paint();
-  lifeSchedule(lifeOpponentEnter, 700);
+  if (!state || !isChatMode(state.modeKey)) return;
+  lifePhase(ANIMATION_PHASE.IDLE);
+  lifeSchedule(isChatBeta() ? lifeNext : oldOpponentEnter, 700);
 }
 
-function lifeOpponentEnter() {
+function lifePhase(phase) {
+  state.animationPhase = phase;
+  renderPractice();
+  paint();
+}
+
+// 依劇本決定下一步：對方講話、輪到玩家打字、選回覆，或結束
+function lifeNext() {
   const next = state.chatSegs[state.chatVisible];
-  if (next && !next.isMe) {
-    state.chatVisible++;
-    state.animationPhase = ANIMATION_PHASE.OPPONENT_ENTERING;
-    renderPractice();
-    paint();
-    lifeSchedule(lifeUserTyping, 1000);
-  } else {
+  if (!next) {
+    if (state.chatChoices) lifeChoosing();
+    else lifeCompleted();
+  } else if (next.isMe) {
     lifeUserTyping();
+  } else if (state.chatVisible === 0) {
+    lifeOpponentEnter();
+  } else {
+    lifePhase(ANIMATION_PHASE.PAUSE_BRIEF);
+    lifeSchedule(lifeOpponentEnter, Math.min(1600, 600 + Array.from(next.text || "一張圖片要選一下").length * 70));
   }
 }
 
+// 最後一則訊息多停一下再結算，讓玩家看完結局
+function lifeScheduleNext() {
+  const more = state.chatVisible < state.chatSegs.length || state.chatChoices;
+  const last = state.chatSegs[state.chatVisible - 1];
+  lifeSchedule(lifeNext, !more ? 1800 : last && last.image ? 2200 : 900); // 圖片多留一點時間看
+}
+
+function lifeOpponentEnter() {
+  state.chatVisible++;
+  lifePhase(ANIMATION_PHASE.OPPONENT_ENTERING);
+  lifeScheduleNext();
+}
+
 function lifeUserTyping() {
-  if (state.lineIdx >= state.lines.length) { lifeCompleted(); return; }
-  state.animationPhase = ANIMATION_PHASE.USER_TYPING;
-  renderPractice();
-  paint();
+  lifePhase(ANIMATION_PHASE.USER_TYPING);
   focusCurrent();
 }
 
-function lifeUserSent() {
-  state.chatVisible++;
-  state.turnCycles++;
-  if (state.lineIdx + 1 < state.lines.length) state.lineIdx++;
-  else state.lineIdx = state.lines.length;
-  state.animationPhase = ANIMATION_PHASE.USER_SENT;
-  renderPractice();
-  paint();
-  lifeSchedule(lifePause, 1100);
+// 目前這句打滿了沒（有錯字也可以送，和按 Enter 一樣）
+function lifeCanSend() {
+  if (isInputLocked() || state.composing) return false;
+  return Array.from(state.inputs[state.lineIdx] || "").length >= Array.from(state.lines[state.lineIdx] || "").length;
 }
 
-function lifePause() {
-  state.animationPhase = ANIMATION_PHASE.PAUSE_BRIEF;
-  renderPractice();
-  paint();
-  lifeSchedule(lifeOpponentEnter, 1300);
+function lifeTrySend() {
+  if (lifeCanSend()) lifeUserSent();
+  else if (!isInputLocked()) hint("這句還沒打完");
+}
+
+function lifeUserSent() {
+  if (!isChatBeta()) return oldUserSent();
+  state.chatVisible++;
+  state.lineIdx++;
+  const next = state.chatSegs[state.chatVisible];
+  // 連續好幾句都是自己講的：馬上接下一句，計時不中斷
+  if (next && next.isMe) {
+    lifeUserTyping();
+    return;
+  }
+  pauseTimer();
+  lifePhase(ANIMATION_PHASE.USER_SENT);
+  lifeScheduleNext();
+}
+
+function lifeChoosing() {
+  state.choiceIdx = -1;
+  lifePhase(ANIMATION_PHASE.CHOOSING);
+  focusCurrent();
+}
+
+function lifeMoveChoice(step) {
+  const count = state.chatChoices.length;
+  state.choiceIdx = state.choiceIdx < 0 ? (step > 0 ? 0 : count - 1) : (state.choiceIdx + step + count) % count;
+  document.querySelectorAll(".chat-choice").forEach((b, i) => {
+    b.classList.toggle("is-active", i === state.choiceIdx);
+    if (i === state.choiceIdx) b.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function lifeChoose(index) {
+  if (!state || state.animationPhase !== ANIMATION_PHASE.CHOOSING) return;
+  Object.assign(state, chooseReply(state, index));
+  state.lines = replyLines(state.chatSegs);
+  while (state.inputs.length < state.lines.length) state.inputs.push("");
+  lifeNext();
+}
+
+function replyLines(segs) {
+  return segs.filter((s) => s.isMe).map((s) => s.text);
 }
 
 function lifeCompleted() {
@@ -255,6 +344,13 @@ function toggleTheme() {
   const next = cur === "dark" ? "light" : "dark";
   saveJSON(LS_THEME, next);
   applyTheme(next);
+}
+
+// 只換 body 上的標記，不重畫對話，打到一半切換也不會影響輸入與計分
+function applyChatTheme(key) {
+  const theme = normalizeChatTheme(key);
+  document.body.dataset.chatTheme = theme;
+  chatThemeSelect.value = theme;
 }
 
 function applyFontSize(size) {
@@ -397,6 +493,7 @@ function renderHome() {
   if (carouselDots) carouselDots.innerHTML = "";
   const cards = [];
   MODES.forEach((m, idx) => {
+    if (m.hidden) return;
     const isCustom = m.key === "custom_text";
     const items = (DATA[m.dataKey] && DATA[m.dataKey].texts) || [];
     const b = best[m.key];
@@ -405,7 +502,9 @@ function renderHome() {
     card.type = "button";
     card.dataset.modeKey = m.key;
     card.dataset.index = idx;
-    card.setAttribute("aria-label", m.title + "，點擊開始練習");
+    const isEmpty = isModeEmpty(m.key);
+    card.classList.toggle("is-empty", isEmpty);
+    card.setAttribute("aria-label", m.title + (isEmpty ? "，題目準備中" : "，點擊開始練習"));
 
     const customSub = isCustom && items.length > 0
       ? `<span>長度 <strong>${Array.from(items[0].text).length} 字</strong></span>`
@@ -417,7 +516,7 @@ function renderHome() {
       `<h3>${m.title}</h3><p>${m.desc}</p>` +
       `<div class="mode-meta">${customSub}` +
       `<span>個人最佳 <strong>${b ? b.wpm + " 字/分 · " + b.acc + "%" : "—"}</strong></span></div>` +
-      `<span class="mode-card-go">開始挑戰 →</span>`;
+      `<span class="mode-card-go">${isEmpty ? "題目準備中" : "開始挑戰 →"}</span>`;
 
     if (isCustom) {
       const editBtn = card.querySelector(".mode-card-edit");
@@ -564,6 +663,11 @@ function onCardClicked(idx) {
         return;
       }
     }
+    if (modeKey === "life_situations") {
+      chatVersionOverlay.classList.remove("hidden");
+      $("#chatVersionNew").focus();
+      return;
+    }
     startRound(modeKey);
   } else {
     setCarouselTarget(idx);
@@ -679,7 +783,7 @@ function showHome() {
   document.body.classList.remove("is-practicing");
   homeView.classList.remove("hidden");
   stopTimer();
-  const practiced = state ? MODES.findIndex((m) => m.key === state.modeKey) : -1;
+  const practiced = state ? MODES.findIndex((m) => m.key === (isChatMode(state.modeKey) ? "life_situations" : state.modeKey)) : -1;
   if (carousel && practiced >= 0) carousel.selected = practiced;
   renderHome();
 }
@@ -745,7 +849,16 @@ function triggerEnglishProtection(cleaned) {
   paint();
 }
 
+// 題庫還沒有題目的題型：首頁照常顯示，但不能開始
+function isModeEmpty(modeKey) {
+  const mode = MODES.find((m) => m.key === modeKey);
+  if (!mode || SINGLE_TEXT_MODES.includes(modeKey)) return false;
+  const bank = DATA && DATA[mode.dataKey];
+  return !bank || !bank.texts || !bank.texts.length;
+}
+
 function startRound(modeKey) {
+  if (isModeEmpty(modeKey)) return;
   saveWeakness(false);
   if (state && state.timerId) {
     clearInterval(state.timerId);
@@ -777,13 +890,10 @@ function startRound(modeKey) {
   }
 
   let lines;
-  if (modeKey === "life_situations") {
-    const chatSegs = parseChatMessages(item.text).map((s) => ({
-      speaker: s.speaker,
-      isMe: s.speaker === ME,
-      text: Array.from(item.text).slice(s.contentStart, s.end).join(""),
-    }));
-    lines = chatSegs.filter((s) => s.isMe).map((s) => s.text);
+  let chat = null;
+  if (isChatMode(modeKey)) {
+    chat = buildChatState(item);
+    lines = replyLines(chat.chatSegs);
   } else {
     lines = (item.text || item.content || "")
       .replace(/\r\n/g, "\n")
@@ -791,7 +901,7 @@ function startRound(modeKey) {
       .map((l) => l.trim())
       .filter(Boolean);
   }
-  if (!lines.length) lines = [""];
+  if (!lines.length && !chat) lines = [""];
 
   const sameMode = state && state.modeKey === modeKey;
   const prevCount = sameMode ? (state.sessionCompleted || 0) : 0;
@@ -841,18 +951,19 @@ function startRound(modeKey) {
     autoNextTimer: null,
     animTimer: null,
   };
-  if (modeKey === "life_situations") {
-    const cs = buildChatState(item);
-    state.chatSegs = cs.chatSegs;
-    state.chatVisible = cs.chatVisible;
+  if (isChatMode(modeKey)) {
+    Object.assign(state, chat);
     state.animationPhase = ANIMATION_PHASE.IDLE;
-    state.turnCycles = 0;
+    // 先載入圖片，劇情走到時才不會空一塊
+    JSON.stringify(item.script, (k, v) => { if (k === "image") new Image().src = v; return v; });
   }
 
   document.body.dataset.mode = modeKey;
+  document.body.dataset.chatTheme = modeKey === "life_stories" ? chatThemeSelect.value : "line"; // 舊版只有 LINE
   let titleText = mode ? mode.title : (isBottlenecks ? "卡鍵專項" : modeKey);
-  if (modeKey === "life_situations") {
-    titleText = `${mode.title} · ${item.title || "LINE 對話"}`;
+  if (isChatMode(modeKey)) {
+    // 新版的篇名會透露劇情，不顯示
+    titleText = modeKey === "life_stories" ? "新版 Beta" : `${mode.title} · LINE 對話`;
   } else if (isCustom && item.title && item.title !== mode.title) {
     titleText = `${mode.title} · ${item.title}`;
   } else if (isBottlenecks) {
@@ -865,7 +976,7 @@ function startRound(modeKey) {
   focusCurrent();
   setHintDefault();
   updateHud();
-  if (modeKey === "life_situations") {
+  if (isChatMode(modeKey)) {
     lifeKick();
   }
 }
@@ -873,13 +984,13 @@ function startRound(modeKey) {
 // 這段時間不接受輸入，但保留焦點讓手機鍵盤維持開啟
 function isInputLocked() {
   if (!state || state.finished) return true;
-  return state.modeKey === "life_situations" && state.animationPhase !== ANIMATION_PHASE.USER_TYPING;
+  return isChatMode(state.modeKey) && state.animationPhase !== ANIMATION_PHASE.USER_TYPING;
 }
 
 function syncInputState() {
   const inp = state && state.currentInputEl;
   if (!inp) return;
-  const isChat = state.modeKey === "life_situations";
+  const isChat = isChatMode(state.modeKey);
   const li = state.lineIdx || 0;
   const active = li < (state.lines ? state.lines.length : 1) && !state.finished;
   const lifeActive = !isChat || state.animationPhase === ANIMATION_PHASE.USER_TYPING;
@@ -890,9 +1001,12 @@ function syncInputState() {
     inp.placeholder = "請先點擊上方或鍵盤匯入碼表";
     inp.disabled = true;
   } else if (isChat) {
-    inp.placeholder = active
-      ? (lifeActive ? (PHONE_QUERY.matches ? "輸入訊息…（打對整句自動送出）" : "輸入訊息…（打滿按 Enter 送出）") : "等對方回覆…")
-      : "（已完成）";
+    const phone = PHONE_QUERY.matches;
+    if (state.animationPhase === ANIMATION_PHASE.COMPLETED || state.finished) inp.placeholder = "（已完成）";
+    else if (state.animationPhase === ANIMATION_PHASE.CHOOSING) inp.placeholder = phone ? "選一句回覆" : "選一句回覆（↑↓ 再按 Enter）";
+    else if (lifeActive && !isChatBeta()) inp.placeholder = phone ? "輸入訊息…（打對整句自動送出）" : "輸入訊息…（打滿按 Enter 送出）";
+    else if (lifeActive) inp.placeholder = phone ? "輸入訊息" : "輸入訊息，打完按 Enter";
+    else inp.placeholder = "等對方回覆…";
     // 等對方回覆時不停用輸入框：停用會讓手機鍵盤收起，改由 isInputLocked() 擋下輸入
     inp.disabled = false;
   } else {
@@ -974,7 +1088,7 @@ function createPracticeInput() {
     maybeFinish();
     const enterCommit = state.enterCommitAt && Date.now() - state.enterCommitAt < 500;
     state.enterCommitAt = null;
-    if (enterCommit && !state.finished && state.lineIdx === li && state.modeKey !== "life_situations" &&
+    if (enterCommit && !state.finished && state.lineIdx === li && !isChatMode(state.modeKey) &&
         Array.from(state.inputs[li] || "").length < Array.from(state.lines[li] || "").length) {
       collapseTypedInput(li, inp);
     }
@@ -1030,6 +1144,18 @@ function createPracticeInput() {
   inp.addEventListener("keydown", (e) => {
     if (!state) return;
     const li = state.lineIdx;
+    if (state.animationPhase === ANIMATION_PHASE.CHOOSING) {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        lifeMoveChoice(e.key === "ArrowDown" ? 1 : -1);
+      } else if (e.key === "Enter" && !e.repeat) {
+        e.preventDefault();
+        if (state.choiceIdx < 0) lifeMoveChoice(1);
+        else lifeChoose(state.choiceIdx);
+      }
+      return;
+    }
     if (!isInputLocked()) {
       const now = Date.now();
       if (state.charStartTime == null) state.charStartTime = now;
@@ -1145,21 +1271,11 @@ function createPracticeInput() {
         state.enterCommitAt = Date.now();
         return;
       }
-      const isLife = state.modeKey === "life_situations";
+      const isLife = isChatMode(state.modeKey);
       const targetLen = Array.from(state.lines[li] || "").length;
       const cur = Array.from(state.inputs[li] || "").length;
       if (isLife) {
-        if (state.animationPhase !== ANIMATION_PHASE.USER_TYPING) {
-          if (state.animationPhase === ANIMATION_PHASE.PAUSE_BRIEF) hint("對方正在輸入…");
-          else if (state.animationPhase === ANIMATION_PHASE.USER_SENT) hint("訊息送出中…");
-          else hint("等對方氣泡出現…");
-          return;
-        }
-        if (cur < targetLen) {
-          hint("這句還沒打完（" + cur + "/" + targetLen + "）。打滿按 Enter 送出。");
-          return;
-        }
-        lifeUserSent();
+        lifeTrySend();
         return;
       }
       if (cur < targetLen) {
@@ -1171,27 +1287,40 @@ function createPracticeInput() {
     }
   });
 
-  $("#inputBox").appendChild(inp);
+  $("#chatSendBtn").before(inp);
   return inp;
 }
+
+// 各家聊天軟體右上角的按鈕；每個主題顯示哪幾個由樣式決定
+const CHAT_HEADER_ICONS = `<span class="chat-icons" aria-hidden="true">${[
+  ["search", '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/>'],
+  ["phone", '<path d="M6.5 3.5 9 4l1.2 4-2 1.8a13 13 0 0 0 6 6l1.8-2 4 1.2.5 2.5c-.3 1.8-1.8 3-3.5 3C10 20.5 3.5 14 3.5 7c0-1.7 1.2-3.2 3-3.5Z"/>'],
+  ["video", '<rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 11 6-3.5v9l-6-3.5"/>'],
+  ["menu", '<path d="M4 6.5h16M4 12h16M4 17.5h16"/>'],
+  ["compose", '<path d="M11 4.5H7a3 3 0 0 0-3 3V17a3 3 0 0 0 3 3h9.5a3 3 0 0 0 3-3v-4M9.5 14.5l.6-3 7.2-7.2a1.7 1.7 0 0 1 2.4 2.4l-7.2 7.2Z"/>'],
+  ["more", '<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3"/>'],
+].map(([name, path]) => `<svg class="chat-icon-${name}" viewBox="0 0 24 24">${path}</svg>`).join("")}</span>`;
+
+const CHAT_DOTS = '<span class="chat-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
 
 function renderPractice() {
   clearKeyError(onKeyboard, state);
   const box = $("#targetBox");
   box.innerHTML = "";
 
-  const isChat = state.modeKey === "life_situations";
+  const isChat = isChatMode(state.modeKey);
   if (isChat) {
     box.className = "target-box chat-target";
-    box.dataset.platform = "line";
     const now = new Date();
     const hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
     const segs = state.chatSegs || [];
     const opp = segs.find((s) => !s.isMe);
-    const who = opp ? opp.speaker : "對方";
+    const group = state.item.group;
+    const who = group || (opp ? opp.speaker : "對方");
+    box.classList.toggle("is-group", !!group);
     const header = document.createElement("div");
     header.className = "chat-header";
-    header.innerHTML = `<span class="chat-back">‹</span><span class="chat-avatar">${escapeHtml(who.slice(0, 1))}</span><span class="chat-name">${escapeHtml(who)}</span><span class="chat-icons">☎ ▸</span>`;
+    header.innerHTML = `<span class="chat-back">‹</span><span class="chat-avatar">${escapeHtml(who.slice(0, 1))}</span><span class="chat-title"><span class="chat-name">${escapeHtml(who)}</span><span class="chat-status">${CHAT_DOTS}</span></span>${isChatBeta() ? CHAT_HEADER_ICONS : '<span class="chat-icons">☎ ▸</span>'}`;
     box.appendChild(header);
     const body = document.createElement("div");
     body.className = "chat-body";
@@ -1200,67 +1329,90 @@ function renderPractice() {
     const visible = state.chatVisible || 0;
     let ui = 0;
     const lineOf = segs.map((s) => (s.isMe ? ui++ : -1));
-    const makeChar = (uiIdx, ci, ch) => {
-      const s = document.createElement("span");
-      s.className = "char pending";
-      s.dataset.line = uiIdx; s.dataset.pos = ci;
-      s.textContent = ch === " " ? "\u00a0" : ch;
-      return s;
+    const el = (cls, text) => {
+      const node = document.createElement("div");
+      node.className = cls;
+      if (text) node.textContent = text;
+      return node;
     };
-    const renderUserBubble = (seg, uiIdx, cls) => {
-      const msg = document.createElement("div");
-      msg.className = "chat-msg chat-right" + (cls ? " " + cls : "");
-      const bubble = document.createElement("div");
-      bubble.className = "chat-bubble";
-      Array.from(seg.text).forEach((ch, ci) => bubble.appendChild(makeChar(uiIdx, ci, ch)));
-      msg.appendChild(bubble);
-      if (cls !== "chat-draft") {
-        const meta = document.createElement("div");
-        meta.className = "chat-meta";
-        meta.textContent = "已讀 " + hhmm;
-        msg.appendChild(meta);
+    // 每則訊息的結構在所有主題都一樣（頭像、名稱、泡泡、時間），由樣式決定顯示哪些、怎麼排
+    const addMessage = (isMe, speaker, bubble, cls, withMeta, unread) => {
+      const msg = el(`chat-msg ${isMe ? "chat-right" : "chat-left"}${cls ? " " + cls : ""}`);
+      const main = el("chat-main");
+      main.append(el("chat-speaker", speaker), bubble);
+      if (withMeta) {
+        const meta = el("chat-meta" + (unread ? " is-unread" : ""));
+        meta.innerHTML = `${isMe ? '<span class="chat-read"></span>' : ""}<span class="chat-time">${hhmm}</span>`;
+        main.appendChild(meta);
       }
+      msg.append(el("chat-pic", speaker.slice(0, 1)), main);
       body.appendChild(msg);
+    };
+    const addUserMessage = (text, uiIdx, cls, unread) => {
+      const bubble = el("chat-bubble");
+      Array.from(text).forEach((ch, ci) => {
+        const s = document.createElement("span");
+        s.className = "char pending";
+        s.dataset.line = uiIdx; s.dataset.pos = ci;
+        s.textContent = ch === " " ? "\u00a0" : ch;
+        bubble.appendChild(s);
+      });
+      addMessage(true, ME, bubble, cls, cls !== "chat-draft", unread);
     };
     for (let si = 0; si < visible && si < segs.length; si++) {
       const seg = segs[si];
-      const entering = si === visible - 1 && (phase === ANIMATION_PHASE.OPPONENT_ENTERING || phase === ANIMATION_PHASE.USER_SENT);
+      const entering = si === visible - 1 && (phase === ANIMATION_PHASE.OPPONENT_ENTERING || phase === ANIMATION_PHASE.USER_SENT ||
+        (phase === ANIMATION_PHASE.USER_TYPING && seg.isMe && isChatBeta()));
+      const cls = entering ? "msg-enter" : "";
       if (seg.isMe) {
-        renderUserBubble(seg, lineOf[si], entering ? "msg-enter" : "");
-      } else {
-        const msg = document.createElement("div");
-        msg.className = "chat-msg chat-left" + (entering ? " msg-enter" : "");
-        const name = document.createElement("div");
-        name.className = "chat-speaker";
-        name.textContent = seg.speaker;
-        msg.appendChild(name);
-        const bubble = document.createElement("div");
-        bubble.className = "chat-bubble chat-static";
-        bubble.textContent = seg.text;
-        msg.appendChild(bubble);
-        const meta = document.createElement("div");
-        meta.className = "chat-meta";
-        meta.textContent = hhmm;
-        msg.appendChild(meta);
-        body.appendChild(msg);
+        addUserMessage(seg.text, lineOf[si], cls, seg.unread);
+        continue;
       }
+      const bubble = el("chat-bubble chat-static" + (seg.image ? " chat-image" : ""), seg.text);
+      if (seg.image) {
+        const img = new Image(seg.w, seg.h);
+        img.src = seg.image;
+        img.alt = seg.alt || "圖片";
+        img.decoding = "sync";
+        bubble.appendChild(img);
+      }
+      addMessage(false, seg.speaker, bubble, cls, true);
     }
     if (phase === ANIMATION_PHASE.USER_TYPING && state.lineIdx < state.lines.length) {
-      renderUserBubble({ text: state.lines[state.lineIdx] }, state.lineIdx, "chat-draft");
+      addUserMessage(state.lines[state.lineIdx], state.lineIdx, "chat-draft");
     }
-    if (phase === ANIMATION_PHASE.PAUSE_BRIEF) {
-      const msg = document.createElement("div");
-      msg.className = "chat-msg chat-left";
-      const bubble = document.createElement("div");
-      bubble.className = "chat-bubble chat-typing";
-      bubble.innerHTML = "<span></span><span></span><span></span>";
-      msg.appendChild(bubble);
-      body.appendChild(msg);
+    // 「輸入中」各家位置不同：泡泡、標題列或最下方一列都放好，由樣式決定顯示哪一種（LINE 沒有這個功能）。
+    const typing = phase === ANIMATION_PHASE.PAUSE_BRIEF;
+    const typist = typing && segs[visible] ? segs[visible].speaker : who;
+    box.classList.toggle("is-typing", typing);
+    if (typing) {
+      const bubble = el("chat-bubble");
+      bubble.innerHTML = CHAT_DOTS;
+      addMessage(false, typist, bubble, "chat-typing", false);
     }
+    if (phase === ANIMATION_PHASE.CHOOSING) {
+      const list = el("chat-choices");
+      list.appendChild(el("chat-choices-title", "選一句回覆"));
+      state.chatChoices.forEach((script, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.tabIndex = -1;
+        btn.className = "chat-choice" + (i === state.choiceIdx ? " is-active" : "");
+        choicePreview(script).forEach((text) => btn.appendChild(el("", text)));
+        // 保留輸入框焦點，手機鍵盤才不會收起
+        btn.addEventListener("pointerdown", (e) => e.preventDefault());
+        btn.addEventListener("mousedown", (e) => e.preventDefault());
+        btn.addEventListener("click", () => lifeChoose(i));
+        list.appendChild(btn);
+      });
+      body.appendChild(list);
+    }
+    const typingBar = el("chat-typing-bar");
+    typingBar.innerHTML = `${CHAT_DOTS}<span><b>${escapeHtml(typist)}</b> 正在輸入…</span>`;
+    box.appendChild(typingBar);
     body.scrollTop = body.scrollHeight;
   } else {
     box.className = "target-box";
-    box.removeAttribute("data-platform");
     box.scrollTop = 0;
     state.lines.forEach((line, li) => {
       const div = document.createElement("div");
@@ -1415,8 +1567,9 @@ function scrollTargetIntoView() {
 }
 
 function ensureTimerStarted() {
-  if (!state || state.startedAt || state.finished) return;
-  startTimer();
+  if (!state || state.finished) return;
+  if (state.pausedAt) resumeTimer();
+  if (!state.startedAt) startTimer();
 }
 
 function startTimer() {
@@ -1430,6 +1583,22 @@ function startTimer() {
   }, 200);
 }
 
+// 等對方回覆與選回覆的時間不計入成績；玩家打下一句的第一個鍵時才繼續
+function pauseTimer() {
+  if (!state.startedAt || state.pausedAt) return;
+  state.pausedAt = Date.now();
+  state.elapsed = elapsedNow();
+}
+
+function resumeTimer() {
+  const now = Date.now();
+  state.startedAt += now - state.pausedAt;
+  state.pausedAt = null;
+  state.charStartTime = now;
+  state.charFirstKeyTime = now;
+  state.charBackspaces = 0;
+}
+
 function stopTimer() {
   if (state && state.timerId) {
     clearInterval(state.timerId);
@@ -1439,7 +1608,7 @@ function stopTimer() {
 
 function elapsedNow() {
   if (!state || !state.startedAt) return 0;
-  return (Date.now() - state.startedAt) / 1000;
+  return ((state.pausedAt || Date.now()) - state.startedAt) / 1000;
 }
 
 function updateHud() {
@@ -1886,7 +2055,7 @@ function autoSubmitTyped() {
   const target = Array.from(state.lines[li] || "");
   if (!inp || !inp.value || full.length > target.length) return;
   if (!full.every((ch, i) => norm(ch) === norm(target[i]))) return;
-  if (state.modeKey === "life_situations") {
+  if (isChatMode(state.modeKey)) {
     if (full.length === target.length) lifeUserSent();
     return;
   }
@@ -1929,7 +2098,7 @@ function keepCurrentRowOnTop(box) {
 
 function paint() {
   if (!state) return;
-  const isChat = state.modeKey === "life_situations";
+  const isChat = isChatMode(state.modeKey);
   const box = document.getElementById("targetBox");
 
   let totalChars = 0;
@@ -1979,6 +2148,10 @@ function paint() {
     });
   });
 
+  if (isChat) {
+    totalChars += remainingReplyChars(state);
+    $("#inputBox").classList.toggle("can-send", lifeCanSend());
+  }
   const pct = totalChars > 0 ? Math.min(100, Math.round((typedChars / totalChars) * 100)) : 0;
   const progEl = document.getElementById("progressBar");
   if (progEl) progEl.style.width = pct + "%";
@@ -2078,7 +2251,7 @@ function maybeFinish() {
   if (state.finished) return;
   // 組字（preedit / composition）中：不前進、不結束，等確定後 compositionend 再評估
   if (state.composing) return;
-  const isChat = state.modeKey === "life_situations";
+  const isChat = isChatMode(state.modeKey);
   if (isChat) {
     if (state.animationPhase === ANIMATION_PHASE.COMPLETED) {
       finishRound();
@@ -2440,6 +2613,7 @@ function updateInert() {
     document.getElementById("resultOverlay"),
     document.getElementById("statsOverlay"),
     document.getElementById("customTextOverlay"),
+    chatVersionOverlay,
     document.getElementById("boshiamyImportOverlay")
   ];
   const anyOpen = overlays.some((o) => o && !o.classList.contains("hidden"));
@@ -2457,6 +2631,7 @@ function initModalInertObserver() {
     document.getElementById("resultOverlay"),
     document.getElementById("statsOverlay"),
     document.getElementById("customTextOverlay"),
+    chatVersionOverlay,
     document.getElementById("boshiamyImportOverlay")
   ];
   if (typeof MutationObserver !== "undefined") {
@@ -3037,6 +3212,10 @@ function bindGlobal() {
         closeBoshiamyModal();
         return;
       }
+      if (!chatVersionOverlay.classList.contains("hidden")) {
+        chatVersionOverlay.classList.add("hidden");
+        return;
+      }
       if (customTextOverlay && !customTextOverlay.classList.contains("hidden")) {
         closeCustomTextModal();
         return;
@@ -3269,12 +3448,45 @@ function bindGlobal() {
       onLayoutChanged(e.target.value);
     });
   }
+
+  const closeChatVersion = () => chatVersionOverlay.classList.add("hidden");
+  [["#chatVersionNew", "life_stories"], ["#chatVersionOld", "life_situations"]].forEach(([id, modeKey]) => {
+    $(id).addEventListener("click", () => {
+      closeChatVersion();
+      startRound(modeKey);
+    });
+  });
+  $("#closeChatVersionBtn").addEventListener("click", closeChatVersion);
+  chatVersionOverlay.addEventListener("click", (e) => {
+    if (e.target === chatVersionOverlay) closeChatVersion();
+  });
+
+  const sendBtn = $("#chatSendBtn");
+  // 保留輸入框焦點，手機鍵盤才不會收起
+  sendBtn.addEventListener("mousedown", (e) => e.preventDefault());
+  sendBtn.addEventListener("click", () => {
+    if (!state || state.finished) return;
+    lifeTrySend();
+    focusCurrent();
+  });
+
+  chatThemeSelect.addEventListener("change", (e) => {
+    saveJSON(LS_CHAT_THEME, e.target.value);
+    applyChatTheme(e.target.value);
+    // 各主題的訊息高度不同，先回到最新一則，再確保正在打的字看得到
+    const chatBody = document.querySelector(".chat-body");
+    if (chatBody) chatBody.scrollTop = chatBody.scrollHeight;
+    scrollTargetIntoView();
+    focusCurrent();
+  });
 }
 
 // ---- 應用初始化入口 ----
 async function init() {
   applyTheme(getSavedTheme());
   applyFontSize(loadJSON(LS_FONT, "md"));
+  chatThemeSelect.replaceChildren(...CHAT_THEMES.map((t) => new Option(t.title, t.key)));
+  applyChatTheme(loadJSON(LS_CHAT_THEME, null));
 
   if (window.matchMedia) {
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {

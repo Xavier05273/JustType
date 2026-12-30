@@ -101,6 +101,7 @@
     <button id="restartBtn" class="btn ghost" type="button">換一題</button>
     <button id="changeCustomTextBtn" class="btn ghost hidden" type="button">更換文章</button>
     <div class="practice-title" id="practiceTitle">練習</div>
+    <select id="chatThemeSelect" class="chat-theme-select" aria-label="聊天畫面主題" title="切換聊天畫面主題"></select>
     <div class="hud">
       <span class="hud-item">時間 <strong id="hudTime">00:00</strong></span>
       <span class="hud-item">速度 <strong id="hudWpm">0</strong> 字/分</span>
@@ -135,7 +136,10 @@
     </div>
   </div>
   <div id="targetBox" class="target-box" tabindex="-1" aria-label="目標文字，點一下聚焦輸入框"></div>
-  <div id="inputBox" class="input-box"></div>
+  <div id="inputBox" class="input-box">
+    <span class="chat-attach" aria-hidden="true"><svg class="chat-attach-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><svg class="chat-attach-clip" viewBox="0 0 24 24"><path d="m20 11.5-8 8a5.2 5.2 0 0 1-7.4-7.4l8.3-8.300a3.5 3.5 0 0 1 5 5l-8.2 8.200a1.7 1.7 0 0 1-2.5-2.500l7.3-7.3"/></svg></span>
+    <button id="chatSendBtn" class="chat-send" type="button" tabindex="-1" aria-label="送出訊息"><svg class="chat-send-plane" viewBox="0 0 24 24"><path d="M3.5 4.2 21.5 12 3.5 19.800l2.3-6.600L14 12l-8.2-1.200Z"/></svg><svg class="chat-send-arrow" viewBox="0 0 24 24"><path d="M12 19V5.500M6 11.500l6-6 6 6"/></svg></button>
+  </div>
 
   <section id="onKeyboardWrap" class="on-kb-wrap hidden" aria-label="鍵位提示">
     <div id="onKeyboard" class="on-kb"></div>
@@ -231,6 +235,23 @@
       <input type="file" id="boshiamyFileInput" accept=".cin,.txt" class="hidden-file-input" />
     </div>
     <div id="boshiamyStatusMsg" class="boshiamy-status hidden"></div>
+  </div>
+</div>
+
+<div id="chatVersionOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="chatVersionTitle">
+  <div class="modal chat-version-modal">
+    <div class="stats-modal-head">
+      <h2 id="chatVersionTitle">要玩哪一版？</h2>
+      <button id="closeChatVersionBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
+    </div>
+    <button id="chatVersionNew" class="chat-version" type="button">
+      <strong>新版 <span class="beta-tag">Beta</span></strong>
+      <span>自己選回覆的劇情對話，可換 LINE、Discord 等聊天畫面。還在調整中。</span>
+    </button>
+    <button id="chatVersionOld" class="chat-version" type="button">
+      <strong>舊版</strong>
+      <span>原本的 40 題 LINE 日常對話。</span>
+    </button>
   </div>
 </div>
 
