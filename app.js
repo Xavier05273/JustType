@@ -413,7 +413,9 @@ function renderHome() {
     card.type = "button";
     card.dataset.modeKey = m.key;
     card.dataset.index = idx;
-    card.setAttribute("aria-label", m.title + "，點擊開始練習");
+    const isEmpty = isModeEmpty(m.key);
+    card.classList.toggle("is-empty", isEmpty);
+    card.setAttribute("aria-label", m.title + (isEmpty ? "，題目準備中" : "，點擊開始練習"));
 
     const customSub = isCustom && items.length > 0
       ? `<span>長度 <strong>${Array.from(items[0].text).length} 字</strong></span>`
@@ -425,7 +427,7 @@ function renderHome() {
       `<h3>${m.title}</h3><p>${m.desc}</p>` +
       `<div class="mode-meta">${customSub}` +
       `<span>個人最佳 <strong>${b ? b.wpm + " 字/分 · " + b.acc + "%" : "—"}</strong></span></div>` +
-      `<span class="mode-card-go">開始挑戰 →</span>`;
+      `<span class="mode-card-go">${isEmpty ? "題目準備中" : "開始挑戰 →"}</span>`;
 
     if (isCustom) {
       const editBtn = card.querySelector(".mode-card-edit");
@@ -753,7 +755,16 @@ function triggerEnglishProtection(cleaned) {
   paint();
 }
 
+// 題庫還沒有題目的題型：首頁照常顯示，但不能開始
+function isModeEmpty(modeKey) {
+  const mode = MODES.find((m) => m.key === modeKey);
+  if (!mode || SINGLE_TEXT_MODES.includes(modeKey)) return false;
+  const bank = DATA && DATA[mode.dataKey];
+  return !bank || !bank.texts || !bank.texts.length;
+}
+
 function startRound(modeKey) {
+  if (isModeEmpty(modeKey)) return;
   saveWeakness(false);
   if (state && state.timerId) {
     clearInterval(state.timerId);

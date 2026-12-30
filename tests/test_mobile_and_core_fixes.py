@@ -7,6 +7,7 @@ import subprocess
 import time
 import unittest
 
+from chat_fixture import use_chat_questions
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,10 +41,14 @@ class MobileAndCoreFixes(unittest.TestCase):
         cls.server.terminate()
         cls.server.wait()
 
-    def open(self, **options):
+    def open(self, chat_questions=None, **options):
         context = self.browser.new_context(service_workers="block", **options)
         self.addCleanup(context.close)
         page = context.new_page()
+        if chat_questions is None:
+            use_chat_questions(page)
+        else:
+            use_chat_questions(page, chat_questions)
         page.goto(URL)
         page.wait_for_selector(".mode-card")
         return page
@@ -438,6 +443,19 @@ class MobileAndCoreFixes(unittest.TestCase):
         page.reload()
         page.wait_for_selector(".mode-card")
         self.assertEqual(page.evaluate("() => document.body.dataset.chatTheme"), "line")
+
+    def test_mode_without_questions_cannot_start(self):
+        page = self.open(chat_questions=[])
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        card = page.locator('.mode-card[data-mode-key="life_situations"]')
+        self.assertIn("題目準備中", card.text_content())
+        card.evaluate("el => { el.click(); el.click(); }")
+        page.evaluate("() => startRound('life_situations')")
+        self.assertTrue(page.locator("#homeView").is_visible())
+        page.evaluate("() => startRound('words')")
+        self.assertTrue(page.locator("#practiceView").is_visible())
+        self.assertEqual(errors, [])
 
     def test_typing_indicator_differs_per_chat_theme(self):
         page = self.open(**PHONE)

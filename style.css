@@ -455,6 +455,8 @@ body[data-mode="bottlenecks"] .char{display:inline-block;margin-right:.45em}
 .char.correct{color:var(--green)}
 .char.error{color:var(--red);background:rgb(214 69 69 / .15)}
 
+.mode-card.is-empty .mode-card-go{opacity:.6}
+
 /* ===== 生活情境題：聊天畫面 =====
    結構共用，主題只換變數與少量排版，由 body[data-chat-theme] 切換（清單在 js/chat-mode.js）。 */
 .chat-theme-select{
