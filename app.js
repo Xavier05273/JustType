@@ -3,7 +3,7 @@
 
 import {
   LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_LAYOUT, LS_DECOMP,
-  LS_CUSTOM_TEXT, LS_CHAT_THEME, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
+  LS_CHAT_THEME, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
   CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, PUNCT_MAP, ROUND_TARGET, MODES,
   LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
 } from "./js/constants.js?v=d3ee70fd48";
@@ -41,6 +41,9 @@ import {
   buildChatState, chooseReply, choicePreview, remainingReplyChars, CHAT_THEMES, normalizeChatTheme
 } from "./js/chat-mode.js?v=d3ee70fd48";
 
+import {
+  listCustomTexts, currentCustomText, selectCustomText, deleteCustomText, saveCustomText
+} from "./js/custom-texts.js?v=d3ee70fd48";
 import { FEEDBACK_MAX, submitFeedback } from "./js/feedback.js?v=d3ee70fd48";
 
 // ---- DOM 選擇器與快取節點 ----
@@ -96,11 +99,8 @@ const cancelCustomBtn = $("#cancelCustomBtn");
 const startCustomBtn = $("#startCustomBtn");
 const customTextInput = $("#customTextInput");
 const customCharCount = $("#customCharCount");
-const toggleJsonModeBtn = $("#toggleJsonModeBtn");
 const customErrorMsg = $("#customErrorMsg");
-const customModalSub = $("#customModalSub");
 
-let isCustomJsonMode = false;
 let openCustomTextModal = null;
 let closeCustomTextModal = null;
 let openBoshiamyModal = null;
@@ -419,53 +419,9 @@ function isOnKeyboardEnabled() {
 }
 
 // ---- 自訂文本處理 ----
-function getCustomTextRaw() {
-  const raw = localStorage.getItem(LS_CUSTOM_TEXT) || "";
-  // 清除舊版遺留：卡鍵專項重練曾誤寫入自訂文本，現已獨立，發現即移除
-  if (raw.includes("卡鍵專項重練")) {
-    try {
-      const o = JSON.parse(raw);
-      if (o && o.title === "卡鍵專項重練") {
-        localStorage.removeItem(LS_CUSTOM_TEXT);
-        return "";
-      }
-    } catch {}
-  }
-  return raw;
-}
-
-function parseCustomText(raw) {
-  if (!raw || !raw.trim()) return null;
-  let title = "自訂文本";
-  let content = raw.trim();
-  if (raw.trim().startsWith("{")) {
-    try {
-      const obj = JSON.parse(raw);
-      if (obj && typeof obj.content === "string") {
-        content = obj.content.trim();
-        if (obj.title && typeof obj.title === "string") {
-          title = obj.title.trim();
-        }
-      }
-    } catch {}
-  }
-  return { title, content };
-}
-
 function ensureCustomData() {
-  const raw = getCustomTextRaw();
-  const parsed = parseCustomText(raw);
-  if (parsed && parsed.content) {
-    DATA.custom_text = {
-      label: parsed.title,
-      texts: [{ id: "custom-1", title: parsed.title, text: parsed.content }]
-    };
-  } else {
-    DATA.custom_text = {
-      label: "自訂文本",
-      texts: []
-    };
-  }
+  const item = currentCustomText();
+  DATA.custom_text = { label: "自訂文本", texts: item ? [item] : [] };
 }
 
 // ---- 弱點字紀錄 ----
@@ -511,27 +467,15 @@ function renderHome() {
     card.classList.toggle("is-empty", isEmpty);
     card.setAttribute("aria-label", m.title + (isEmpty ? "，題目準備中" : "，點擊開始練習"));
 
-    const customSub = isCustom && items.length > 0
-      ? `<span>長度 <strong>${Array.from(items[0].text).length} 字</strong></span>`
-      : `<span>題庫 <strong>${isCustom ? (items.length ? "已設定" : "尚未設定") : items.length + " 題"}</strong></span>`;
+    const bank = isCustom ? listCustomTexts().length + " 篇" : items.length + " 題";
+    const customSub = `<span>${isCustom ? "文本" : "題庫"} <strong>${bank}</strong></span>`;
 
     card.innerHTML =
       `<span class="mode-card-bar" aria-hidden="true"></span>` +
-      (isCustom && items.length > 0 ? `<span class="mode-card-edit" title="編輯文本" aria-label="編輯文本">✎</span>` : "") +
       `<h3>${m.title}</h3><p>${m.desc}</p>` +
       `<div class="mode-meta">${customSub}` +
       `<span>個人最佳 <strong>${b ? b.wpm + " 字/分 · " + b.acc + "%" : "—"}</strong></span></div>` +
       `<span class="mode-card-go">${isEmpty ? "題目準備中" : "開始挑戰 →"}</span>`;
-
-    if (isCustom) {
-      const editBtn = card.querySelector(".mode-card-edit");
-      if (editBtn) {
-        editBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          openCustomTextModal();
-        });
-      }
-    }
 
     card.addEventListener("click", () => onCardClicked(idx));
     modeGrid.appendChild(card);
@@ -662,11 +606,8 @@ function onCardClicked(idx) {
   if (idx === carousel.selected) {
     const modeKey = MODES[idx].key;
     if (modeKey === "custom_text") {
-      const raw = getCustomTextRaw();
-      if (!raw || !raw.trim()) {
-        openCustomTextModal();
-        return;
-      }
+      openCustomTextModal();
+      return;
     }
     if (modeKey === "life_situations") {
       chatVersionOverlay.classList.remove("hidden");
@@ -884,6 +825,11 @@ function startRound(modeKey) {
   if (isCustom) {
     ensureCustomData();
     item = DATA.custom_text.texts[0];
+    // 練到一半把文本全刪了，沒有東西可以再練
+    if (!item) {
+      showHome();
+      return;
+    }
   } else if (isBottlenecks) {
     item = {
       id: "bottlenecks-drill",
@@ -3075,149 +3021,186 @@ function bindGlobal() {
     });
   }
 
-  openCustomTextModal = function () {
-    if (!customTextOverlay) return;
-    const raw = getCustomTextRaw();
-    if (customTextInput) {
-      customTextInput.value = raw;
-      customTextInput.classList.remove("is-invalid");
-    }
-    hideCustomError();
-    updateCustomMeta();
-    customTextOverlay.classList.remove("hidden");
-    if (customTextInput) {
-      setTimeout(() => customTextInput.focus(), 50);
-    }
-  };
+  const customListView = $("#customListView");
+  const customEditView = $("#customEditView");
+  const customNameInput = $("#customNameInput");
+  const customTextList = $("#customTextList");
+  let editingCustom = null; // 編輯中的文本；新增時 id 為空
 
-  closeCustomTextModal = function () {
-    if (!customTextOverlay) return;
-    customTextOverlay.classList.add("hidden");
-    hideCustomError();
-    if (practiceView && !practiceView.classList.contains("hidden")) {
-      focusCurrent();
-    }
-  };
-
-  function hideCustomError() {
-    if (!customErrorMsg) return;
-    customErrorMsg.textContent = "";
-    customErrorMsg.classList.add("hidden");
-    if (customTextInput) customTextInput.classList.remove("is-invalid");
-  }
-
-  function showCustomError(msg) {
-    if (!customErrorMsg) return;
+  function setCustomError(msg) {
     customErrorMsg.textContent = msg;
-    customErrorMsg.classList.remove("hidden");
-    if (customTextInput) {
-      customTextInput.classList.add("is-invalid");
-      customTextInput.focus();
-    }
+    customErrorMsg.classList.toggle("hidden", !msg);
+    customTextInput.classList.toggle("is-invalid", !!msg);
   }
 
   function updateCustomMeta() {
-    if (!customTextInput || !customCharCount) return;
-    const val = customTextInput.value || "";
-    if (isCustomJsonMode) {
-      customCharCount.textContent = `JSON 模式（${val.length} 字元）`;
-    } else {
-      const count = Array.from(val.trim()).length;
-      customCharCount.textContent = `${count} 字`;
-    }
+    customCharCount.textContent = `${Array.from(customTextInput.value.trim()).length} 字`;
   }
 
-  function validateCustomInput(rawText) {
-    if (!rawText || !rawText.trim()) {
-      return { valid: false, error: "內容不能為空，請貼上文字" };
-    }
-    const trimmed = rawText.trim();
-    let content = trimmed;
-
-    if (isCustomJsonMode || trimmed.startsWith("{")) {
-      try {
-        const data = JSON.parse(trimmed);
-        if (!data || typeof data !== "object") {
-          return { valid: false, error: "JSON 格式錯誤：必須是包含 content 屬性的物件" };
-        }
-        if (!data.content || typeof data.content !== "string" || !data.content.trim()) {
-          return { valid: false, error: "缺少必要內容：content 欄位必須有文字" };
-        }
-        content = data.content.trim();
-      } catch {
-        return { valid: false, error: "JSON 格式錯誤（括號、引號未閉合或語法錯誤）" };
-      }
-    }
-
-    const charCount = Array.from(content.replace(/\s/g, "")).length;
-    if (charCount < 5) {
-      return { valid: false, error: "內容太短，請至少輸入 5 個字" };
-    }
-    if (Array.from(content).length > 5000) {
-      return { valid: false, error: "文本過長，請限制在 5,000 字以內" };
-    }
-
-    return { valid: true, content };
-  }
-
-  function handleStartCustom() {
-    if (!customTextInput) return;
-    const raw = customTextInput.value;
-    const res = validateCustomInput(raw);
-    if (!res.valid) {
-      showCustomError(res.error);
+  function showCustomList() {
+    const items = listCustomTexts();
+    if (!items.length) {
+      showCustomEditor();
       return;
     }
-    localStorage.setItem(LS_CUSTOM_TEXT, raw.trim());
-    ensureCustomData();
-    renderHome();
-    closeCustomTextModal();
+    editingCustom = null;
+    $("#addCustomTextBtn").classList.remove("hidden");
+    customEditView.classList.add("hidden");
+    customListView.classList.remove("hidden");
+    $("#customTextTitle").textContent = "自訂文本";
+    customTextList.innerHTML = items.map((t) => {
+      const title = escapeHtml(t.title);
+      return `<li class="custom-item" data-id="${escapeHtml(t.id)}">
+        <button type="button" class="custom-item-start" data-act="start" aria-label="練習「${title}」">
+          <strong>${title}</strong><span>${Array.from(t.text).length.toLocaleString()} 字</span>
+        </button>
+        <button type="button" class="btn square-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="「${title}」的更多選項"><svg class="square-icon is-dots" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button>
+      </li>`;
+    }).join("");
+  }
+
+  function showCustomEditor(item = { id: "", title: "", text: "" }) {
+    editingCustom = item;
+    $("#addCustomTextBtn").classList.add("hidden");
+    customListView.classList.add("hidden");
+    customEditView.classList.remove("hidden");
+    $("#customTextTitle").textContent = item.id ? "編輯文本" : "新增文本";
+    customNameInput.value = item.title;
+    customTextInput.value = item.text;
+    setCustomError("");
+    updateCustomMeta();
+    setTimeout(() => customTextInput.focus(), 50);
+  }
+
+  // 有還沒存的修改時先問過，避免誤觸就不見
+  function canLeaveEditor() {
+    if (!editingCustom) return true;
+    const dirty = customNameInput.value !== editingCustom.title || customTextInput.value !== editingCustom.text;
+    return !dirty || confirm("修改還沒儲存，確定要放棄嗎？");
+  }
+
+  // 三個點的選單：整份清單共用一個，放在捲動區外面才不會被裁掉
+  const customMenu = $("#customMenu");
+  let menuButton = null;
+
+  function closeCustomMenu() {
+    if (!menuButton) return false;
+    menuButton.setAttribute("aria-expanded", "false");
+    menuButton = null;
+    customMenu.classList.add("hidden");
+    return true;
+  }
+
+  function toggleCustomMenu(btn) {
+    const wasOpen = menuButton === btn;
+    closeCustomMenu();
+    if (wasOpen) return;
+    menuButton = btn;
+    btn.setAttribute("aria-expanded", "true");
+    customMenu.classList.remove("hidden");
+    const rect = btn.getBoundingClientRect();
+    const height = customMenu.offsetHeight;
+    const fitsBelow = rect.bottom + 4 + height <= window.innerHeight;
+    customMenu.style.left = `${rect.right - customMenu.offsetWidth}px`;
+    customMenu.style.top = `${fitsBelow ? rect.bottom + 4 : rect.top - 4 - height}px`;
+    customMenu.firstElementChild.focus({ preventScroll: true });
+  }
+
+  openCustomTextModal = function () {
+    showCustomList();
+    customTextOverlay.classList.remove("hidden");
+  };
+
+  function hideCustomTextModal() {
+    editingCustom = null;
+    customTextOverlay.classList.add("hidden");
+    if (!practiceView.classList.contains("hidden")) focusCurrent();
+    else renderHome(); // 更新卡片上的篇數
+  }
+
+  closeCustomTextModal = function () {
+    if (closeCustomMenu()) return; // 選單開著時，Esc 或點旁邊只關選單
+    if (canLeaveEditor()) hideCustomTextModal();
+  };
+
+  function startCustomText(id) {
+    selectCustomText(id);
+    hideCustomTextModal();
     startRound("custom_text");
   }
 
-  if (closeCustomTextBtn) closeCustomTextBtn.addEventListener("click", closeCustomTextModal);
-  if (cancelCustomBtn) cancelCustomBtn.addEventListener("click", closeCustomTextModal);
-  if (startCustomBtn) startCustomBtn.addEventListener("click", handleStartCustom);
-  if (customTextInput) {
-    customTextInput.addEventListener("input", () => {
-      hideCustomError();
-      updateCustomMeta();
-    });
+  // 存檔成功回傳 id，失敗顯示原因
+  function saveEditedCustom() {
+    const res = saveCustomText(editingCustom.id, customNameInput.value, customTextInput.value);
+    if (res.error) {
+      setCustomError(res.error);
+      customTextInput.focus();
+      return null;
+    }
+    return res.id;
   }
-  if (toggleJsonModeBtn) {
-    toggleJsonModeBtn.addEventListener("click", () => {
-      isCustomJsonMode = !isCustomJsonMode;
-      hideCustomError();
-      if (isCustomJsonMode) {
-        toggleJsonModeBtn.textContent = "切換回純文字模式";
-        if (customModalSub) customModalSub.textContent = "請輸入 JSON 格式，需包含 content 欄位：";
-        if (customTextInput && !customTextInput.value.trim().startsWith("{")) {
-          const currentVal = customTextInput.value.trim();
-          customTextInput.value = JSON.stringify({ title: "自訂文章", content: currentVal || "請在此輸入內文..." }, null, 2);
-        }
-      } else {
-        toggleJsonModeBtn.textContent = "進階：切換 JSON 格式";
-        if (customModalSub) customModalSub.textContent = "直接貼上你想練習的文章、法條或文稿（5 ~ 5,000 字）：";
-        if (customTextInput && customTextInput.value.trim().startsWith("{")) {
-          try {
-            const obj = JSON.parse(customTextInput.value.trim());
-            if (obj && obj.content) customTextInput.value = obj.content;
-          } catch {}
-        }
-      }
-      updateCustomMeta();
-    });
+
+  function onCustomAction(act, btn) {
+    const id = btn.closest(".custom-item").dataset.id;
+    const item = listCustomTexts().find((t) => t.id === id);
+    if (!item) {
+      showCustomList(); // 已在其他分頁刪除
+      return;
+    }
+    if (act === "start") startCustomText(id);
+    else if (act === "edit") showCustomEditor(item);
+    else if (confirm(`確定要刪除「${item.title}」嗎？此動作無法復原。`)) {
+      deleteCustomText(id);
+      const top = customTextList.scrollTop;
+      showCustomList();
+      customTextList.scrollTop = top; // 刪除後停在原本捲到的位置
+    }
   }
-  if (customTextOverlay) {
-    customTextOverlay.addEventListener("click", (e) => {
-      if (e.target === customTextOverlay) closeCustomTextModal();
-    });
-  }
-  if (changeCustomTextBtn) {
-    changeCustomTextBtn.addEventListener("click", () => {
-      openCustomTextModal();
-    });
-  }
+
+  customTextList.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    if (btn.dataset.act === "menu") toggleCustomMenu(btn);
+    else onCustomAction(btn.dataset.act, btn);
+  });
+  customMenu.addEventListener("click", (e) => {
+    const option = e.target.closest("[data-act]");
+    if (!option || !menuButton) return;
+    const btn = menuButton;
+    closeCustomMenu();
+    onCustomAction(option.dataset.act, btn);
+  });
+  customTextList.addEventListener("scroll", closeCustomMenu);
+  window.addEventListener("resize", closeCustomMenu);
+  // 點選單以外的地方先關選單；捕捉階段執行，這一下不會再觸發別的按鈕
+  customTextOverlay.addEventListener("click", (e) => {
+    if (!menuButton || customMenu.contains(e.target) || menuButton.contains(e.target)) return;
+    e.stopPropagation();
+    closeCustomMenu();
+  }, true);
+  $("#addCustomTextBtn").addEventListener("click", () => showCustomEditor());
+  customEditView.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (saveEditedCustom()) showCustomList();
+  });
+  startCustomBtn.addEventListener("click", () => {
+    const id = saveEditedCustom();
+    if (id) startCustomText(id);
+  });
+  cancelCustomBtn.addEventListener("click", () => {
+    if (!canLeaveEditor()) return;
+    if (listCustomTexts().length) showCustomList();
+    else hideCustomTextModal();
+  });
+  closeCustomTextBtn.addEventListener("click", closeCustomTextModal);
+  customTextInput.addEventListener("input", () => {
+    setCustomError("");
+    updateCustomMeta();
+  });
+  customTextOverlay.addEventListener("click", (e) => {
+    if (e.target === customTextOverlay) closeCustomTextModal();
+  });
+  changeCustomTextBtn.addEventListener("click", openCustomTextModal);
 
   function showBoshiamyStatus(msg, type = "info") {
     if (!boshiamyStatusMsg) return;

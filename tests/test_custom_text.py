@@ -65,30 +65,23 @@ def test_custom_text_and_shortcuts():
             page.wait_for_selector("#practiceView:not(.hidden)")
             assert "自訂" in page.locator("#practiceTitle").inner_text()
 
-            # 驗證練習頁的「更換文章」按鈕顯示
-            change_btn = page.locator("#changeCustomTextBtn")
-            assert not change_btn.is_hidden()
-
-            # 測試點擊「更換文章」
-            change_btn.click()
-            modal.wait_for(state="visible")
-            assert valid_text in textarea.input_value()
-
-            # 關閉彈窗
+            # 練習頁的「更換文章」開啟清單
+            page.click("#changeCustomTextBtn")
+            page.wait_for_selector("#customListView:not(.hidden)")
+            item = page.locator(".custom-item")
+            assert item.count() == 1
+            assert "這是一段專門用來測試自訂文本練" in item.inner_text()
             page.click("#closeCustomTextBtn")
             assert modal.is_hidden()
 
-            # 回首頁
+            # 回首頁再點卡片：先看到清單，點名稱才開始
             page.keyboard.press("Escape")
             page.keyboard.press("Escape")
             page.wait_for_selector("#homeView:not(.hidden)")
-
-            # 第二次點擊自訂文本：已有內容，應該 1 秒直接進入練習（不彈窗）
             dots.last.click()
             page.wait_for_timeout(500)
-            custom_card = page.locator(".mode-card.m-custom_text.is-center")
-            custom_card.wait_for(state="visible")
-            custom_card.click()
+            page.locator(".mode-card.m-custom_text.is-center").click()
+            page.click(".custom-item-start")
             page.wait_for_selector("#practiceView:not(.hidden)")
             assert modal.is_hidden()
 

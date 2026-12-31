@@ -232,7 +232,7 @@
   <div class="modal custom-modal">
     <div class="stats-modal-head">
       <h2 id="boshiamyModalTitle">啟用嘸蝦米模式</h2>
-      <button id="closeBoshiamyModalBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
+      <button id="closeBoshiamyModalBtn" class="btn ghost square-btn" type="button" aria-label="關閉視窗"><svg class="square-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="boshiamyDropzone" class="boshiamy-dropzone" tabindex="0" role="button" aria-label="拖曳檔案到此處，或點擊選擇檔案">
       <div class="dropzone-icon" aria-hidden="true">📁</div>
@@ -247,7 +247,7 @@
   <div class="modal chat-version-modal">
     <div class="stats-modal-head">
       <h2 id="chatVersionTitle">要玩哪一版？</h2>
-      <button id="closeChatVersionBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
+      <button id="closeChatVersionBtn" class="btn ghost square-btn" type="button" aria-label="關閉視窗"><svg class="square-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <button id="chatVersionNew" class="chat-version" type="button">
       <strong>新版 <span class="beta-tag">Beta</span></strong>
@@ -264,7 +264,7 @@
   <form id="feedbackForm" class="modal custom-modal feedback-modal" novalidate>
     <div class="stats-modal-head">
       <h2 id="feedbackTitle">意見回饋</h2>
-      <button id="closeFeedbackBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
+      <button id="closeFeedbackBtn" class="btn ghost square-btn" type="button" aria-label="關閉視窗"><svg class="square-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <textarea id="feedbackText" aria-label="評論或問題" class="custom-textarea" rows="6" aria-describedby="feedbackError" placeholder="例如：希望增加某種題目，或在哪個畫面、做了什麼之後出現問題"></textarea>
     <div class="custom-meta-row"><span id="feedbackCount"></span></div>
@@ -303,20 +303,30 @@
 <div id="customTextOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="customTextTitle">
   <div class="modal custom-modal">
     <div class="stats-modal-head">
-      <h2 id="customTextTitle">自訂練習文本</h2>
-      <button id="closeCustomTextBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
+      <h2 id="customTextTitle">自訂文本</h2>
+      <button id="addCustomTextBtn" class="btn primary square-btn" type="button" aria-label="新增文本" title="新增文本"><svg class="square-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button id="closeCustomTextBtn" class="btn ghost square-btn" type="button" aria-label="關閉視窗"><svg class="square-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
-    <p class="custom-modal-sub" id="customModalSub">直接貼上你想練習的文章、法條或文稿（5 ~ 5,000 字）：</p>
-    <textarea id="customTextInput" class="custom-textarea" rows="8" placeholder="直接貼上你想練習的文章、法條或文稿..."></textarea>
-    <div class="custom-meta-row">
-      <span id="customCharCount" class="custom-char-count">0 字</span>
-      <button id="toggleJsonModeBtn" class="btn-link" type="button">進階：切換 JSON 格式</button>
+    <div id="customListView">
+      <ul id="customTextList" class="custom-list"></ul>
     </div>
-    <div id="customErrorMsg" class="custom-error hidden"></div>
-    <div class="modal-actions">
-      <button id="startCustomBtn" class="btn primary" type="button">開始練習</button>
-      <button id="cancelCustomBtn" class="btn" type="button">取消</button>
-    </div>
+    <form id="customEditView" class="custom-edit hidden" novalidate>
+      <label class="custom-field" for="customNameInput">名稱（選填）</label>
+      <input id="customNameInput" class="custom-name" type="text" maxlength="30" autocomplete="off" placeholder="沒填就用內文開頭" />
+      <label class="custom-field" for="customTextInput">內文（5 ~ 5,000 字）</label>
+      <textarea id="customTextInput" class="custom-textarea" rows="8" aria-describedby="customErrorMsg" placeholder="直接貼上你想練習的文章、法條或文稿..."></textarea>
+      <div class="custom-meta-row"><span id="customCharCount" class="custom-char-count">0 字</span></div>
+      <div id="customErrorMsg" class="custom-error hidden" role="alert"></div>
+      <div class="modal-actions">
+        <button id="startCustomBtn" class="btn primary" type="button">儲存並練習</button>
+        <button id="saveCustomBtn" class="btn" type="submit">儲存</button>
+        <button id="cancelCustomBtn" class="btn" type="button">取消</button>
+      </div>
+    </form>
+  </div>
+  <div id="customMenu" class="custom-menu hidden" role="menu">
+    <button type="button" role="menuitem" data-act="edit">編輯</button>
+    <button type="button" role="menuitem" data-act="delete" class="is-danger">刪除</button>
   </div>
 </div>
 
@@ -324,7 +334,7 @@
   <div class="modal stats-modal">
     <div class="stats-modal-head">
       <h2 id="statsTitle">練習統計與歷史紀錄</h2>
-      <button id="closeStatsBtn" class="btn ghost small" type="button" aria-label="關閉統計視窗">✕</button>
+      <button id="closeStatsBtn" class="btn ghost square-btn" type="button" aria-label="關閉統計視窗"><svg class="square-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="statsOverview" class="stats-overview"></div>
     <div class="weakness-head">
