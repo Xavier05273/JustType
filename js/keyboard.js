@@ -6,6 +6,7 @@ import {
   BOPOMOFO_TO_KEY,
   PUNCT_KEY_MAP,
   CODE_TO_KEY,
+  escapeHtml,
 } from "./constants.js?v=4900e372ab";
 
 let currentExpectedKey = null;
@@ -80,6 +81,7 @@ export function buildOnKeyboard(layout, onKeyboard, callbacks = {}) {
   const isCangjie = layout === "cangjie";
   const isBoshiamy = layout === "boshiamy";
   const isSucheng = layout === "sucheng";
+  const keyNames = (layout === "custom" && callbacks.keyNames) || {};
 
   ANSI_KEYBOARD_ROWS.forEach((row) => {
     const rowEl = document.createElement("div");
@@ -129,6 +131,8 @@ export function buildOnKeyboard(layout, onKeyboard, callbacks = {}) {
           key.innerHTML = `<span class="k-main">${item.label || ""}</span>`;
         } else if (item.isSpace) {
           key.innerHTML = `<span class="k-main">Space</span>`;
+        } else if (item.key && keyNames[item.key] && keyNames[item.key].toLowerCase() !== item.key) {
+          key.innerHTML = `<span class="k-main">${escapeHtml(keyNames[item.key])}</span><span class="k-sub">${escapeHtml(item.key.toUpperCase())}</span>`;
         } else if (item.key && /^[a-z]$/i.test(item.key)) {
           key.innerHTML = `<span class="k-main">${item.shift || item.key.toUpperCase()}</span><span class="k-sub">${item.key || ""}</span>`;
         } else {

@@ -348,8 +348,8 @@ class TestBugFixes(unittest.TestCase):
                 # ====================================================
                 # 測試 6: 滾輪循環切換注音與卡片對齊驗證（防卡在一半）
                 # ====================================================
-                # 連續向下捲 測試前進循環（注音 -> 倉頡 -> 嘸蝦米 -> 速成 -> 注音）
-                expected_next = ["cangjie", "boshiamy", "sucheng", "bopomofo"]
+                # 連續向下捲 測試前進循環（注音 -> 倉頡 -> 嘸蝦米 -> 速成 -> 自訂 -> 注音）
+                expected_next = ["cangjie", "boshiamy", "sucheng", "custom", "bopomofo"]
                 for exp in expected_next:
                     page.hover("#cangjieHint")
                     page.mouse.wheel(0, 40)
@@ -362,8 +362,8 @@ class TestBugFixes(unittest.TestCase):
                     self.assertEqual(center["method"], exp, f"向下捲應切換至 {exp}")
                     self.assertIn("translateX(0px)", center["transform"], f"卡片 {exp} 應精確置中對齊（translateX(0px)），不應卡在半路")
 
-                # 連續向上捲 測試倒退循環（注音 -> 速成 -> 嘸蝦米 -> 倉頡 -> 注音）
-                expected_prev = ["sucheng", "boshiamy", "cangjie", "bopomofo"]
+                # 連續向上捲 測試倒退循環（注音 -> 自訂 -> 速成 -> 嘸蝦米 -> 倉頡 -> 注音）
+                expected_prev = ["custom", "sucheng", "boshiamy", "cangjie", "bopomofo"]
                 for exp in expected_prev:
                     page.hover("#cangjieHint")
                     page.mouse.wheel(0, -40)

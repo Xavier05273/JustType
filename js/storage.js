@@ -45,6 +45,7 @@ export const IDB_NAME = "justtype_db";
 export const IDB_VERSION = 1;
 export const IDB_STORE = "tables";
 export const IDB_KEY_BOSHIAMY = "boshiamy";
+export const IDB_KEY_CUSTOM_CIN = "custom_cin_v1";
 export const IDB_KEY_ZHUYIN = "zhuyin_v3";
 export const IDB_OLD_KEYS = ["zhuyin", "zhuyin_v2"];
 export const IDB_KEY_CANGJIE = "cangjie_v2";

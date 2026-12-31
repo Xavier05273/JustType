@@ -11,10 +11,10 @@ import {
 import {
   loadJSON, saveJSON, loadBest, loadHist, openIndexedDB, loadTableFromIDB, saveTableToIDB,
   fetchOrLoadCached, removeTablesFromIDB, loadBoshiamyFromIDB, saveBoshiamyToIDB,
-  updateTableInIDB, IDB_KEY_BOSHIAMY, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_KEY_WEAKNESS, IDB_OLD_KEYS
+  updateTableInIDB, IDB_KEY_BOSHIAMY, IDB_KEY_CUSTOM_CIN, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_KEY_WEAKNESS, IDB_OLD_KEYS
 } from "./js/storage.js?v=4900e372ab";
 
-import { parseCinTable } from "./js/cin-parser.js?v=4900e372ab";
+import { parseCinTable, parseCustomCin, decodeCinFile } from "./js/cin-parser.js?v=4900e372ab";
 import { zhuyinAt } from "./js/zhuyin.js?v=4900e372ab";
 import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js?v=4900e372ab";
 import {
@@ -114,6 +114,8 @@ let DATA = null;
 let ZHUYIN = null;
 let CANGJIE = null;
 let BOSHIAMY = null;
+let CUSTOM = null; // 使用者匯入的 .cin：{ name, keys, chars }
+let cinImportTarget = "boshiamy";
 let decompMethod = "cangjie";
 let state = null;
 let carousel = null;
@@ -826,7 +828,7 @@ function straySpans(typed, target, offset) {
 function checkEnglishProtection(val) {
   if (!state || state.finished || state.composing) return false;
   if (state.modeKey === "mixed_zh_en") return false;
-  if (getCurrentLayout() === "boshiamy") return false;
+  if (["boshiamy", "custom"].includes(getCurrentLayout())) return false;
 
   const li = state.lineIdx;
   const typed = Array.from(val || "");
@@ -1121,7 +1123,7 @@ function createPracticeInput() {
       state.imePreedit = state.nextImePreedit;
       const val = e.target.value;
       const layoutNow = getCurrentLayout();
-      const isCodeNow = layoutNow === "cangjie" || layoutNow === "boshiamy" || layoutNow === "sucheng";
+      const isCodeNow = layoutNow === "cangjie" || layoutNow === "boshiamy" || layoutNow === "sucheng" || layoutNow === "custom";
       const hasTrailingPreedit = isCodeNow
         ? /[a-zA-Z日月金木水火土竹戈十大中一弓人心手口尸廿山女田難卜重]$/.test(val)
         : ZHUYIN_PREEDIT.test(val);
@@ -1461,6 +1463,7 @@ function renderOnKeyboard() {
   const layout = (loadJSON(LS_ONKB, {}) || {}).layout || (layoutSelect ? layoutSelect.value : "bopomofo");
   if (onKeyboard.dataset.layout !== layout) {
     buildOnKeyboard(layout, onKeyboard, {
+      keyNames: CUSTOM && CUSTOM.keys,
       onKeyPointerDown: (item, key) => {
         if (item.type === "back") {
           clearKeyError(onKeyboard, state);
@@ -1486,10 +1489,10 @@ function renderOnKeyboard() {
     });
   }
 
-  const isBoshiamyUninitialized = layout === "boshiamy" && !BOSHIAMY;
-  onKeyboardWrap.classList.toggle("is-uninitialized", isBoshiamyUninitialized);
+  const needsTable = (layout === "boshiamy" && !BOSHIAMY) || (layout === "custom" && !CUSTOM);
+  onKeyboardWrap.classList.toggle("is-uninitialized", needsTable);
   let overlay = onKeyboard.querySelector(".on-kb-overlay");
-  if (isBoshiamyUninitialized) {
+  if (needsTable) {
     if (!overlay) {
       overlay = document.createElement("div");
       overlay.className = "on-kb-overlay";
@@ -1499,7 +1502,7 @@ function renderOnKeyboard() {
         btn.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (typeof openBoshiamyModal === "function") openBoshiamyModal();
+          if (typeof openBoshiamyModal === "function") openBoshiamyModal(layout);
         });
       }
       onKeyboard.appendChild(overlay);
@@ -1702,9 +1705,24 @@ function lettersFromPreedit(preedit) {
   return res;
 }
 
+// 自訂碼表的組字內容可能是按鍵本身，也可能是字根名稱；從結尾往前取出，還原成按鍵
+function customKeysFromPreedit(preedit) {
+  const { keys } = CUSTOM;
+  const used = CUSTOM.used || (CUSTOM.used = new Set(Object.values(CUSTOM.chars).join("")));
+  const byName = CUSTOM.byName || (CUSTOM.byName = new Map(Object.entries(keys).map(([k, name]) => [name, k])));
+  const chars = Array.from(preedit || "");
+  const res = [];
+  for (let i = chars.length - 1; i >= 0; i--) {
+    const key = byName.get(chars[i]) || chars[i].toLowerCase();
+    if (!used.has(key)) break;
+    res.unshift(key);
+  }
+  return res;
+}
+
 // 拆字用的字典；注音帶入目前上下文的讀音，多音字才不會顯示錯
 function dictionariesFor(ch, zhuyin) {
-  return { BOSHIAMY, CANGJIE, ZHUYIN: ZHUYIN && { chars: { [ch]: zhuyin } } };
+  return { BOSHIAMY, CUSTOM, CANGJIE, ZHUYIN: ZHUYIN && { chars: { [ch]: zhuyin } } };
 }
 
 function paintCangjieHint() {
@@ -1762,8 +1780,8 @@ function syncLayoutSelectors(layout) {
 
 function bindDecompWheel() {
   bindDecompWheelEvents(cangjieHint, {
-    openBoshiamyModal: () => {
-      if (typeof openBoshiamyModal === "function") openBoshiamyModal();
+    openBoshiamyModal: (method) => {
+      if (typeof openBoshiamyModal === "function") openBoshiamyModal(method);
     },
     focusCurrent: () => focusCurrent()
   });
@@ -1779,7 +1797,8 @@ function paintOnKeyboard() {
   const isCangjie = layout === "cangjie";
   const isBoshiamy = layout === "boshiamy";
   const isSucheng = layout === "sucheng";
-  const isCodeLayout = isCangjie || isBoshiamy || isSucheng;
+  const isCustom = layout === "custom";
+  const isCodeLayout = isCangjie || isBoshiamy || isSucheng || isCustom;
 
   onKeyboard.querySelectorAll(".on-kb-key").forEach((k) => k.classList.remove("is-next"));
   clearCurrentExpectedKey();
@@ -1796,22 +1815,25 @@ function paintOnKeyboard() {
     const isPunctOrAscii = PUNCT_KEY_MAP[curChar] || /^[\x00-\x7F]$/.test(curChar);
     if (!isPunctOrAscii) {
       if (isBoshiamy) code = BOSHIAMY ? (BOSHIAMY[curChar] || null) : null;
+      else if (isCustom) code = CUSTOM && Object.hasOwn(CUSTOM.chars, curChar) ? CUSTOM.chars[curChar] : null;
       else if (isSucheng) code = suchengCodeForChar(curChar, CANGJIE);
       else code = lookupCangjieForChar(curChar, CANGJIE);
     }
     if (code) {
       const keySequence = Array.from(code).map((letter) => ({
-        sym: isBoshiamy ? letter.toUpperCase() : (CANGJIE_RADICAL[letter] || letter),
+        sym: isBoshiamy || isCustom ? letter.toUpperCase() : (CANGJIE_RADICAL[letter] || letter),
         key: letter,
-        label: isBoshiamy
+        label: isBoshiamy || isCustom
           ? letter.toUpperCase()
           : `${CANGJIE_RADICAL[letter] || letter} (${letter.toUpperCase()})`,
       }));
       keySequence.push({ sym: "空白", key: " ", isSpace: true, label: "空白 (選字)" });
 
       let typedSteps = 0;
-      const validLetters = isBoshiamy ? (l) => /^[a-z]$/.test(l) : (l) => CANGJIE_RADICAL[l];
-      let typedLetters = lettersFromPreedit(info.composingSlice).filter(validLetters);
+      const validLetters = isCustom ? (l) => l !== " " : isBoshiamy ? (l) => /^[a-z]$/.test(l) : (l) => CANGJIE_RADICAL[l];
+      let typedLetters = isCustom
+        ? customKeysFromPreedit(state.composing ? state.imePreedit : "")
+        : lettersFromPreedit(info.composingSlice).filter(validLetters);
       if (!typedLetters.length && curKeys.length) typedLetters = curKeys.filter(validLetters);
 
       while (
@@ -1967,6 +1989,13 @@ function getComposedDisplay(li) {
   const nextTargetChar = targetChars[strippedChars.length];
   if (!nextTargetChar || !/[a-zA-Z]/.test(nextTargetChar)) {
     stripped = stripped.replace(/[a-zA-Z日月金木水火土竹戈十大中一弓人心手口尸廿山女田難卜重]+$/, "");
+  }
+
+  // 3) 自訂碼表的編碼可能是數字、標點或其他字根名稱，還在拆碼時同樣不算打好的字
+  if (CUSTOM && getCurrentLayout() === "custom" && preedit && val.endsWith(preedit)) {
+    const pending = customKeysFromPreedit(preedit).length;
+    const done = Array.from(val).slice(0, -pending || undefined);
+    if (pending && done.length < Array.from(stripped).length) stripped = done.join("");
   }
 
   return stripped;
@@ -3203,8 +3232,12 @@ function bindGlobal() {
     boshiamyStatusMsg.textContent = "";
   }
 
-  openBoshiamyModal = function () {
+  // 嘸蝦米與自訂碼表共用同一個匯入視窗
+  openBoshiamyModal = function (target = "boshiamy") {
     if (!boshiamyImportOverlay) return;
+    cinImportTarget = target;
+    $("#boshiamyModalTitle").textContent = target === "custom" ? "匯入自己的碼表" : "啟用嘸蝦米模式";
+    boshiamyFileInput.value = "";
     hideBoshiamyStatus();
     boshiamyImportOverlay.classList.remove("hidden");
   };
@@ -3220,19 +3253,29 @@ function bindGlobal() {
 
   async function handleBoshiamyFile(file) {
     if (!file) return;
+    const isCustom = cinImportTarget === "custom";
     showBoshiamyStatus("正在讀取並解析碼表檔案…", "info");
     try {
-      const text = await file.text();
-      const table = parseCinTable(text);
+      const text = decodeCinFile(await file.arrayBuffer());
+      const custom = isCustom ? parseCustomCin(text) : null;
+      const table = isCustom ? custom && custom.chars : parseCinTable(text);
       if (!table || Object.keys(table).length === 0) {
         showBoshiamyStatus("解析失敗：找不到有效的碼表字元對照（需包含 %chardef 區塊或 key/char 對照）", "error");
         return;
       }
       const count = Object.keys(table).length;
       showBoshiamyStatus(`成功解析 ${count} 個字元！正在儲存至本機資料庫…`, "info");
-      await saveBoshiamyToIDB(table);
-      BOSHIAMY = table;
-      showBoshiamyStatus(`已啟用嘸蝦米模式（共 ${count} 字）！`, "success");
+      let saved;
+      if (isCustom) {
+        saved = await saveTableToIDB(IDB_KEY_CUSTOM_CIN, custom);
+        CUSTOM = custom;
+        if (onKeyboard) onKeyboard.dataset.layout = ""; // 字根名稱換了，鍵盤要重畫
+      } else {
+        saved = await saveBoshiamyToIDB(table);
+        BOSHIAMY = table;
+      }
+      const label = isCustom ? `「${custom.name || "自訂"}」碼表` : "嘸蝦米模式";
+      showBoshiamyStatus(`已啟用${label}（共 ${count} 字）！` + (saved ? "" : "但無法存在這個瀏覽器，下次要重新匯入"), "success");
       setTimeout(() => {
         closeBoshiamyModal();
         if (state && !state.finished) {
@@ -3585,9 +3628,9 @@ async function init() {
   const savedDecomp = loadJSON(LS_DECOMP, null);
   const savedOnkb = (loadJSON(LS_ONKB, {}) || {}).layout;
   const migratedOnkb = savedOnkb === "qwerty" ? "boshiamy" : savedOnkb;
-  const initialMethod = ["bopomofo", "cangjie", "boshiamy", "sucheng"].includes(savedDecomp)
+  const initialMethod = ["bopomofo", "cangjie", "boshiamy", "sucheng", "custom"].includes(savedDecomp)
     ? savedDecomp
-    : (["bopomofo", "cangjie", "boshiamy", "sucheng"].includes(migratedOnkb) ? migratedOnkb : "bopomofo");
+    : (["bopomofo", "cangjie", "boshiamy", "sucheng", "custom"].includes(migratedOnkb) ? migratedOnkb : "bopomofo");
   decompMethod = initialMethod;
   renderHome();
   bindGlobal();
@@ -3596,10 +3639,15 @@ async function init() {
   Promise.all([
     fetchOrLoadCached(IDB_KEY_ZHUYIN, "data/zhuyin.json").then((d) => { ZHUYIN = d; }).catch(() => { ZHUYIN = null; }),
     fetchOrLoadCached(IDB_KEY_CANGJIE, "data/cangjie.json").then((d) => { CANGJIE = d; }).catch(() => { CANGJIE = null; }),
+    loadTableFromIDB(IDB_KEY_CUSTOM_CIN).then((d) => { CUSTOM = d; }),
     loadBoshiamyFromIDB().then((d) => { BOSHIAMY = d; }).catch(() => { BOSHIAMY = null; }),
   ]).then(() => {
     removeTablesFromIDB(IDB_OLD_KEYS);
     if (state && !state.finished) {
+      if (onKeyboard.dataset.layout === "custom") {
+        onKeyboard.dataset.layout = "";
+        renderOnKeyboard();
+      }
       paintOnKeyboard();
       paintCangjieHint();
     }

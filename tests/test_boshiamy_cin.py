@@ -125,7 +125,7 @@ def test_boshiamy_flow():
             assert modal.is_hidden()
 
             # 點擊拆字區「匯入 .cin 檔」也能開啟彈窗
-            page.locator(".decomp-import-btn").click()
+            page.locator(".decomp-wheel-card.is-center .decomp-import-btn").click()
             modal.wait_for(state="visible")
 
             # 5. 上傳 .cin 檔案並本地解析
