@@ -65,6 +65,10 @@ class CustomTextLibrary(unittest.TestCase):
         page.fill("#customTextInput", text)
         page.click("#saveCustomBtn")
 
+    def menu(self, page, nth, act):
+        page.click(f".custom-item:nth-child({nth}) [data-act=menu]")
+        page.click(f"#customMenu [data-act={act}]")
+
     def titles(self, page):
         return page.locator(".custom-item strong").all_inner_texts()
 
@@ -77,7 +81,7 @@ class CustomTextLibrary(unittest.TestCase):
         self.add(page, "<b>粗體</b>", "名稱不可當成網頁語法")
         self.assertEqual(self.titles(page), ["<b>粗體</b>", "沒有命名的文章", "第一篇"])
 
-        page.click(".custom-item:nth-child(3) [data-act=edit]")
+        self.menu(page, 3, "edit")
         self.assertEqual(page.input_value("#customTextInput"), "今天天氣很好")
         page.fill("#customNameInput", "改名")
         page.fill("#customTextInput", "明天天氣也好")
@@ -90,10 +94,10 @@ class CustomTextLibrary(unittest.TestCase):
 
         page.click("#changeCustomTextBtn")
         self.accept = False
-        page.click(".custom-item:nth-child(1) [data-act=delete]")
+        self.menu(page, 1, "delete")
         self.assertEqual(len(self.titles(page)), 3, "取消刪除就保留")
         self.accept = True
-        page.click(".custom-item:nth-child(1) [data-act=delete]")
+        self.menu(page, 1, "delete")
         self.assertEqual(self.titles(page), ["沒有命名的文章", "改名"])
 
         page.reload()
@@ -101,6 +105,30 @@ class CustomTextLibrary(unittest.TestCase):
         self.assertIn("2 篇", page.text_content(".mode-card.m-custom_text .mode-meta"))
         self.open_modal(page)
         self.assertEqual(self.titles(page), ["沒有命名的文章", "改名"])
+
+    def test_many_texts_scroll_inside_the_list(self):
+        for viewport in ({"width": 390, "height": 664}, {"width": 1200, "height": 760}):
+            with self.subTest(viewport=viewport):
+                page = self.open()
+                page.set_viewport_size(viewport)
+                items = [{"id": str(i), "title": f"文本 {i}", "text": "今天天氣很好"} for i in range(200)]
+                page.evaluate("([k, v]) => localStorage.setItem(k, v)", [KEY, json.dumps({"items": items, "currentId": "0"})])
+                self.open_modal(page)
+                fits = "(q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }"
+                self.assertTrue(page.evaluate(fits, "#customTextOverlay .modal"))
+                page.locator(".custom-item").last.scroll_into_view_if_needed()
+                self.assertTrue(page.evaluate("() => document.querySelector('#customTextList').scrollTop > 1000"))
+                for button in ("#addCustomTextBtn", "#closeCustomTextBtn"):
+                    self.assertTrue(page.evaluate(fits, button), "捲到底仍看得到上方按鈕")
+
+                page.click(".custom-item:last-child [data-act=menu]")
+                self.assertTrue(page.evaluate(fits, "#customMenu"), "最後一篇的選單不可超出畫面")
+                page.keyboard.press("Escape")
+                self.assertTrue(page.locator("#customMenu").is_hidden())
+                self.assertTrue(page.locator("#customListView").is_visible(), "Esc 先關選單，不關視窗")
+                self.menu(page, 200, "delete")
+                self.assertEqual(len(self.titles(page)), 199)
+                self.assertTrue(page.evaluate("() => document.querySelector('#customTextList').scrollTop > 1000"))
 
     def test_old_single_text_is_kept(self):
         for old, title, text in (
@@ -118,11 +146,11 @@ class CustomTextLibrary(unittest.TestCase):
     def test_unsaved_changes_ask_before_closing(self):
         page = self.open("原本的文章內容")
         self.open_modal(page)
-        page.click("[data-act=edit]")
+        self.menu(page, 1, "edit")
         page.keyboard.press("Escape")
         self.assertEqual(self.dialogs, [], "沒有修改就不用問")
         self.open_modal(page)
-        page.click("[data-act=edit]")
+        self.menu(page, 1, "edit")
         page.fill("#customTextInput", "改到一半的內容")
         self.accept = False
         page.keyboard.press("Escape")
@@ -148,7 +176,7 @@ class CustomTextLibrary(unittest.TestCase):
         self.open_modal(page)
         page.click(".custom-item-start")
         page.click("#changeCustomTextBtn")
-        page.click("[data-act=delete]")
+        self.menu(page, 1, "delete")
         page.click("#closeCustomTextBtn")
         page.keyboard.insert_text("今天天氣很好")
         page.wait_for_selector("#resultOverlay:not(.hidden)")

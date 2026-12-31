@@ -304,13 +304,11 @@
   <div class="modal custom-modal">
     <div class="stats-modal-head">
       <h2 id="customTextTitle">自訂文本</h2>
-      <button id="closeCustomTextBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
+      <button id="addCustomTextBtn" class="btn primary custom-square" type="button" aria-label="新增文本" title="新增文本">＋</button>
+      <button id="closeCustomTextBtn" class="btn ghost custom-square" type="button" aria-label="關閉視窗">✕</button>
     </div>
     <div id="customListView">
       <ul id="customTextList" class="custom-list"></ul>
-      <div class="modal-actions">
-        <button id="addCustomTextBtn" class="btn primary" type="button">＋ 新增文本</button>
-      </div>
     </div>
     <form id="customEditView" class="custom-edit hidden" novalidate>
       <label class="custom-field" for="customNameInput">名稱（選填）</label>
@@ -325,6 +323,10 @@
         <button id="cancelCustomBtn" class="btn" type="button">取消</button>
       </div>
     </form>
+  </div>
+  <div id="customMenu" class="custom-menu hidden" role="menu">
+    <button type="button" role="menuitem" data-act="edit">編輯</button>
+    <button type="button" role="menuitem" data-act="delete" class="is-danger">刪除</button>
   </div>
 </div>
 

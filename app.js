@@ -3044,6 +3044,7 @@ function bindGlobal() {
       return;
     }
     editingCustom = null;
+    $("#addCustomTextBtn").classList.remove("hidden");
     customEditView.classList.add("hidden");
     customListView.classList.remove("hidden");
     $("#customTextTitle").textContent = "自訂文本";
@@ -3053,14 +3054,14 @@ function bindGlobal() {
         <button type="button" class="custom-item-start" data-act="start" aria-label="練習「${title}」">
           <strong>${title}</strong><span>${Array.from(t.text).length.toLocaleString()} 字</span>
         </button>
-        <button type="button" class="btn small" data-act="edit" aria-label="編輯「${title}」">編輯</button>
-        <button type="button" class="btn small danger" data-act="delete" aria-label="刪除「${title}」">刪除</button>
+        <button type="button" class="btn custom-square" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="「${title}」的更多選項">⋮</button>
       </li>`;
     }).join("");
   }
 
   function showCustomEditor(item = { id: "", title: "", text: "" }) {
     editingCustom = item;
+    $("#addCustomTextBtn").classList.add("hidden");
     customListView.classList.add("hidden");
     customEditView.classList.remove("hidden");
     $("#customTextTitle").textContent = item.id ? "編輯文本" : "新增文本";
@@ -3078,6 +3079,33 @@ function bindGlobal() {
     return !dirty || confirm("修改還沒儲存，確定要放棄嗎？");
   }
 
+  // 三個點的選單：整份清單共用一個，放在捲動區外面才不會被裁掉
+  const customMenu = $("#customMenu");
+  let menuButton = null;
+
+  function closeCustomMenu() {
+    if (!menuButton) return false;
+    menuButton.setAttribute("aria-expanded", "false");
+    menuButton = null;
+    customMenu.classList.add("hidden");
+    return true;
+  }
+
+  function toggleCustomMenu(btn) {
+    const wasOpen = menuButton === btn;
+    closeCustomMenu();
+    if (wasOpen) return;
+    menuButton = btn;
+    btn.setAttribute("aria-expanded", "true");
+    customMenu.classList.remove("hidden");
+    const rect = btn.getBoundingClientRect();
+    const height = customMenu.offsetHeight;
+    const fitsBelow = rect.bottom + 4 + height <= window.innerHeight;
+    customMenu.style.left = `${rect.right - customMenu.offsetWidth}px`;
+    customMenu.style.top = `${fitsBelow ? rect.bottom + 4 : rect.top - 4 - height}px`;
+    customMenu.firstElementChild.focus({ preventScroll: true });
+  }
+
   openCustomTextModal = function () {
     showCustomList();
     customTextOverlay.classList.remove("hidden");
@@ -3091,6 +3119,7 @@ function bindGlobal() {
   }
 
   closeCustomTextModal = function () {
+    if (closeCustomMenu()) return; // 選單開著時，Esc 或點旁邊只關選單
     if (canLeaveEditor()) hideCustomTextModal();
   };
 
@@ -3111,22 +3140,44 @@ function bindGlobal() {
     return res.id;
   }
 
-  customTextList.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-act]");
-    if (!btn) return;
+  function onCustomAction(act, btn) {
     const id = btn.closest(".custom-item").dataset.id;
     const item = listCustomTexts().find((t) => t.id === id);
     if (!item) {
       showCustomList(); // 已在其他分頁刪除
       return;
     }
-    if (btn.dataset.act === "start") startCustomText(id);
-    else if (btn.dataset.act === "edit") showCustomEditor(item);
+    if (act === "start") startCustomText(id);
+    else if (act === "edit") showCustomEditor(item);
     else if (confirm(`確定要刪除「${item.title}」嗎？此動作無法復原。`)) {
       deleteCustomText(id);
+      const top = customTextList.scrollTop;
       showCustomList();
+      customTextList.scrollTop = top; // 刪除後停在原本捲到的位置
     }
+  }
+
+  customTextList.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    if (btn.dataset.act === "menu") toggleCustomMenu(btn);
+    else onCustomAction(btn.dataset.act, btn);
   });
+  customMenu.addEventListener("click", (e) => {
+    const option = e.target.closest("[data-act]");
+    if (!option || !menuButton) return;
+    const btn = menuButton;
+    closeCustomMenu();
+    onCustomAction(option.dataset.act, btn);
+  });
+  customTextList.addEventListener("scroll", closeCustomMenu);
+  window.addEventListener("resize", closeCustomMenu);
+  // 點選單以外的地方先關選單；捕捉階段執行，這一下不會再觸發別的按鈕
+  customTextOverlay.addEventListener("click", (e) => {
+    if (!menuButton || customMenu.contains(e.target) || menuButton.contains(e.target)) return;
+    e.stopPropagation();
+    closeCustomMenu();
+  }, true);
   $("#addCustomTextBtn").addEventListener("click", () => showCustomEditor());
   customEditView.addEventListener("submit", (e) => {
     e.preventDefault();
