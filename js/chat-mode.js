@@ -1,6 +1,6 @@
 // js/chat-mode.js — 生活情境題（舊版 life_situations、新版 Beta life_stories）解析、狀態機與聊天畫面主題
 
-import { ME } from "./constants.js?v=4900e372ab";
+import { ME } from "./constants.js?v=d3ee70fd48";
 
 // 聊天畫面主題：只影響外觀，配色與排版在 style.css 的 body[data-chat-theme="…"]。
 // 要新增主題，在這裡加一筆，再到 style.css 補一組同名的樣式。

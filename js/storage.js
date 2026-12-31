@@ -1,6 +1,6 @@
 // js/storage.js — LocalStorage 與 IndexedDB 資料存取模組
 
-import { LS_BEST, LS_HIST } from "./constants.js?v=4900e372ab";
+import { LS_BEST, LS_HIST } from "./constants.js?v=d3ee70fd48";
 
 // ---- LocalStorage 輔助函式 ----
 export function loadJSON(key, fallback) {
