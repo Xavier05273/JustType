@@ -561,9 +561,9 @@ class MobileAndCoreFixes(unittest.TestCase):
         page.locator("#chatVersionOld").tap()
         page.wait_for_selector(".chat-draft")
         look = "() => [getState().modeKey, document.body.dataset.chatTheme]"
-        self.assertEqual(page.evaluate(look), ["life_situations", "line"], "舊版固定 LINE")
-        self.assertFalse(page.locator("#chatThemeSelect").is_visible())
-        self.assertFalse(page.locator("#chatSendBtn").is_visible())
+        self.assertEqual(page.evaluate(look), ["life_situations", "discord"], "兩版共用聊天主題")
+        self.assertTrue(page.locator("#chatThemeSelect").is_visible())
+        self.assertTrue(page.locator("#chatSendBtn").is_visible())
 
         page.locator("#backHomeBtn").tap()
         self.assertTrue(page.locator("#homeView").is_visible())
@@ -580,8 +580,22 @@ class MobileAndCoreFixes(unittest.TestCase):
         for i in range(2):
             page.wait_for_function("i => getState().lineIdx === i && document.querySelector('.chat-draft')", arg=i)
             page.keyboard.insert_text(page.locator(".chat-draft .chat-bubble").text_content())
-            page.keyboard.press("Enter")
+            page.click("#chatSendBtn")
         page.wait_for_selector("#resultOverlay:not(.hidden)", timeout=10000)
+
+    def test_old_chat_input_is_joined_to_chat_window(self):
+        for options in (PHONE, {}):
+            with self.subTest(phone=bool(options)):
+                page = self.open(**options)
+                page.evaluate("() => startRound('life_situations')")
+                page.wait_for_selector(".chat-draft")
+                gap, same = page.evaluate("""() => {
+                  const a = document.querySelector('#targetBox').getBoundingClientRect();
+                  const b = document.querySelector('#inputBox').getBoundingClientRect();
+                  return [Math.abs(b.top - a.bottom), Math.abs(a.width - b.width) < 1];
+                }""")
+                self.assertLess(gap, 1)
+                self.assertTrue(same)
 
     def test_typing_indicator_differs_per_chat_theme(self):
         page = self.open(**PHONE)

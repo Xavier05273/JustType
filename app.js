@@ -177,37 +177,9 @@ function effectiveStats(totalTyped, totalCorrect, rawSec, totalKeys) {
 }
 
 // ---- 生活情境題回合排程 ----
-// life_situations 是舊版（40 題 LINE 對話），life_stories 是新版 Beta（可選回覆的劇情）
+// life_situations 是 40 題日常對話，life_stories 是可選回覆的劇情；兩者共用同一套聊天畫面與流程
 function isChatMode(modeKey) {
   return modeKey === "life_situations" || modeKey === "life_stories";
-}
-
-function isChatBeta() {
-  return state.modeKey === "life_stories";
-}
-
-// 舊版流程維持 Beta 推出前的樣子；新版轉正後，這三個函數與 isChatBeta 的判斷可以整段刪除
-function oldOpponentEnter() {
-  const next = state.chatSegs[state.chatVisible];
-  if (!next || next.isMe) return oldUserTyping();
-  state.chatVisible++;
-  lifePhase(ANIMATION_PHASE.OPPONENT_ENTERING);
-  lifeSchedule(oldUserTyping, 1000);
-}
-
-function oldUserTyping() {
-  if (state.lineIdx >= state.lines.length) lifeCompleted();
-  else lifeUserTyping();
-}
-
-function oldUserSent() {
-  state.chatVisible++;
-  state.lineIdx++;
-  lifePhase(ANIMATION_PHASE.USER_SENT);
-  lifeSchedule(() => {
-    lifePhase(ANIMATION_PHASE.PAUSE_BRIEF);
-    lifeSchedule(oldOpponentEnter, 1300);
-  }, 1100);
 }
 
 function lifeSchedule(fn, ms) {
@@ -222,7 +194,7 @@ function lifeSchedule(fn, ms) {
 function lifeKick() {
   if (!state || !isChatMode(state.modeKey)) return;
   lifePhase(ANIMATION_PHASE.IDLE);
-  lifeSchedule(isChatBeta() ? lifeNext : oldOpponentEnter, 700);
+  lifeSchedule(lifeNext, 700);
 }
 
 function lifePhase(phase) {
@@ -277,7 +249,6 @@ function lifeTrySend() {
 }
 
 function lifeUserSent() {
-  if (!isChatBeta()) return oldUserSent();
   state.chatVisible++;
   state.lineIdx++;
   const next = state.chatSegs[state.chatVisible];
@@ -910,11 +881,11 @@ function startRound(modeKey) {
   }
 
   document.body.dataset.mode = modeKey;
-  document.body.dataset.chatTheme = modeKey === "life_stories" ? chatThemeSelect.value : "line"; // 舊版只有 LINE
+  document.body.dataset.chatTheme = chatThemeSelect.value;
   let titleText = mode ? mode.title : (isBottlenecks ? "卡鍵專項" : modeKey);
   if (isChatMode(modeKey)) {
     // 新版的篇名會透露劇情，不顯示
-    titleText = modeKey === "life_stories" ? "新版 Beta" : `${mode.title} · LINE 對話`;
+    titleText = modeKey === "life_stories" ? "新版 Beta" : mode.title;
   } else if (isCustom && item.title && item.title !== mode.title) {
     titleText = `${mode.title} · ${item.title}`;
   } else if (isBottlenecks) {
@@ -955,7 +926,6 @@ function syncInputState() {
     const phone = PHONE_QUERY.matches;
     if (state.animationPhase === ANIMATION_PHASE.COMPLETED || state.finished) inp.placeholder = "（已完成）";
     else if (state.animationPhase === ANIMATION_PHASE.CHOOSING) inp.placeholder = phone ? "選一句回覆" : "選一句回覆（↑↓ 再按 Enter）";
-    else if (lifeActive && !isChatBeta()) inp.placeholder = phone ? "輸入訊息…（打對整句自動送出）" : "輸入訊息…（打滿按 Enter 送出）";
     else if (lifeActive) inp.placeholder = phone ? "輸入訊息" : "輸入訊息，打完按 Enter";
     else inp.placeholder = "等對方回覆…";
     // 等對方回覆時不停用輸入框：停用會讓手機鍵盤收起，改由 isInputLocked() 擋下輸入
@@ -1271,7 +1241,7 @@ function renderPractice() {
     box.classList.toggle("is-group", !!group);
     const header = document.createElement("div");
     header.className = "chat-header";
-    header.innerHTML = `<span class="chat-back">‹</span><span class="chat-avatar">${escapeHtml(who.slice(0, 1))}</span><span class="chat-title"><span class="chat-name">${escapeHtml(who)}</span><span class="chat-status">${CHAT_DOTS}</span></span>${isChatBeta() ? CHAT_HEADER_ICONS : '<span class="chat-icons">☎ ▸</span>'}`;
+    header.innerHTML = `<span class="chat-back">‹</span><span class="chat-avatar">${escapeHtml(who.slice(0, 1))}</span><span class="chat-title"><span class="chat-name">${escapeHtml(who)}</span><span class="chat-status">${CHAT_DOTS}</span></span>${CHAT_HEADER_ICONS}`;
     box.appendChild(header);
     const body = document.createElement("div");
     body.className = "chat-body";
@@ -1313,7 +1283,7 @@ function renderPractice() {
     for (let si = 0; si < visible && si < segs.length; si++) {
       const seg = segs[si];
       const entering = si === visible - 1 && (phase === ANIMATION_PHASE.OPPONENT_ENTERING || phase === ANIMATION_PHASE.USER_SENT ||
-        (phase === ANIMATION_PHASE.USER_TYPING && seg.isMe && isChatBeta()));
+        (phase === ANIMATION_PHASE.USER_TYPING && seg.isMe));
       const cls = entering ? "msg-enter" : "";
       if (seg.isMe) {
         addUserMessage(seg.text, lineOf[si], cls, seg.unread);
