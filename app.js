@@ -3054,7 +3054,7 @@ function bindGlobal() {
         <button type="button" class="custom-item-start" data-act="start" aria-label="練習「${title}」">
           <strong>${title}</strong><span>${Array.from(t.text).length.toLocaleString()} 字</span>
         </button>
-        <button type="button" class="btn custom-square" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="「${title}」的更多選項">⋮</button>
+        <button type="button" class="btn square-btn" data-act="menu" aria-haspopup="menu" aria-expanded="false" aria-label="「${title}」的更多選項"><svg class="square-icon is-dots" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button>
       </li>`;
     }).join("");
   }
