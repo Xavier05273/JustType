@@ -1,0 +1,161 @@
+"""自訂文本清單：新增、命名、編輯、刪除，以及舊版單篇文本的搬移。
+
+用法：python3 tests/test_custom_text_library.py（需要 playwright）
+"""
+import json
+import subprocess
+import time
+import unittest
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+PORT = 8124
+URL = f"http://127.0.0.1:{PORT}/"
+OLD_KEY = "tp-lite-custom-text-v1"
+KEY = "tp-lite-custom-texts-v1"
+
+
+class CustomTextLibrary(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = subprocess.Popen(
+            ["python3", "serve.py", str(PORT)], cwd=ROOT,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1)
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.terminate()
+        cls.server.wait()
+
+    def open(self, old=None):
+        context = self.browser.new_context(service_workers="block")
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.goto(URL)
+        if old is not None:
+            page.evaluate("([k, v]) => localStorage.setItem(k, v)", [OLD_KEY, old])
+            page.reload()
+        page.wait_for_selector(".mode-card.is-center")
+        self.accept = True
+        self.dialogs = []
+
+        def on_dialog(dialog):
+            self.dialogs.append(dialog.message)
+            dialog.accept() if self.accept else dialog.dismiss()
+        page.on("dialog", on_dialog)
+        return page
+
+    def open_modal(self, page):
+        page.locator(".carousel-dot").last.click()
+        page.wait_for_timeout(800)
+        page.click(".mode-card.m-custom_text.is-center")
+        page.wait_for_selector("#customTextOverlay:not(.hidden)")
+
+    def add(self, page, title, text):
+        if page.locator("#customListView").is_visible():
+            page.click("#addCustomTextBtn")
+        page.fill("#customNameInput", title)
+        page.fill("#customTextInput", text)
+        page.click("#saveCustomBtn")
+
+    def titles(self, page):
+        return page.locator(".custom-item strong").all_inner_texts()
+
+    def test_add_edit_delete_and_practise(self):
+        page = self.open()
+        self.open_modal(page)
+        self.assertTrue(page.locator("#customEditView").is_visible(), "沒有文本時直接新增")
+        self.add(page, "第一篇", "今天天氣很好")
+        self.add(page, "", "沒有命名的文章\n第二行")
+        self.add(page, "<b>粗體</b>", "名稱不可當成網頁語法")
+        self.assertEqual(self.titles(page), ["<b>粗體</b>", "沒有命名的文章", "第一篇"])
+
+        page.click(".custom-item:nth-child(3) [data-act=edit]")
+        self.assertEqual(page.input_value("#customTextInput"), "今天天氣很好")
+        page.fill("#customNameInput", "改名")
+        page.fill("#customTextInput", "明天天氣也好")
+        page.click("#saveCustomBtn")
+        self.assertEqual(self.titles(page)[2], "改名")
+
+        page.click(".custom-item:nth-child(3) [data-act=start]")
+        self.assertEqual(page.evaluate("() => getState().lines"), ["明天天氣也好"])
+        self.assertIn("改名", page.inner_text("#practiceTitle"))
+
+        page.click("#changeCustomTextBtn")
+        self.accept = False
+        page.click(".custom-item:nth-child(1) [data-act=delete]")
+        self.assertEqual(len(self.titles(page)), 3, "取消刪除就保留")
+        self.accept = True
+        page.click(".custom-item:nth-child(1) [data-act=delete]")
+        self.assertEqual(self.titles(page), ["沒有命名的文章", "改名"])
+
+        page.reload()
+        page.wait_for_selector(".mode-card.is-center")
+        self.assertIn("2 篇", page.text_content(".mode-card.m-custom_text .mode-meta"))
+        self.open_modal(page)
+        self.assertEqual(self.titles(page), ["沒有命名的文章", "改名"])
+
+    def test_old_single_text_is_kept(self):
+        for old, title, text in (
+            ("舊版貼上的文章內容", "舊版貼上的文章內容", "舊版貼上的文章內容"),
+            (json.dumps({"title": "舊名稱", "content": "舊版的內文"}), "舊名稱", "舊版的內文"),
+        ):
+            with self.subTest(old=old):
+                page = self.open(old)
+                self.open_modal(page)
+                self.assertEqual(self.titles(page), [title])
+                page.click(".custom-item-start")
+                self.assertEqual(page.evaluate("() => getState().lines"), [text])
+                self.assertIsNone(page.evaluate("k => localStorage.getItem(k)", OLD_KEY))
+
+    def test_unsaved_changes_ask_before_closing(self):
+        page = self.open("原本的文章內容")
+        self.open_modal(page)
+        page.click("[data-act=edit]")
+        page.keyboard.press("Escape")
+        self.assertEqual(self.dialogs, [], "沒有修改就不用問")
+        self.open_modal(page)
+        page.click("[data-act=edit]")
+        page.fill("#customTextInput", "改到一半的內容")
+        self.accept = False
+        page.keyboard.press("Escape")
+        self.assertEqual(page.input_value("#customTextInput"), "改到一半的內容")
+        self.accept = True
+        page.click("#cancelCustomBtn")
+        self.assertEqual(len(self.dialogs), 2)
+        self.assertEqual(self.titles(page), ["原本的文章內容"])
+
+    def test_invalid_text_and_json_paste(self):
+        page = self.open()
+        self.open_modal(page)
+        for text, message in (("", "不能為空"), ("太短", "至少輸入 5 個字"), ("長" * 5001, "過長")):
+            page.fill("#customTextInput", text)
+            page.click("#saveCustomBtn")
+            self.assertIn(message, page.inner_text("#customErrorMsg"))
+        self.assertIsNone(page.evaluate("k => localStorage.getItem(k)", KEY))
+        self.add(page, "", '{"title": "名稱", "content": "五個字內文"}')
+        self.assertEqual(self.titles(page), ["名稱"])
+
+    def test_deleting_everything_while_practising(self):
+        page = self.open("今天天氣很好")
+        self.open_modal(page)
+        page.click(".custom-item-start")
+        page.click("#changeCustomTextBtn")
+        page.click("[data-act=delete]")
+        page.click("#closeCustomTextBtn")
+        page.keyboard.insert_text("今天天氣很好")
+        page.wait_for_selector("#resultOverlay:not(.hidden)")
+        page.click("#againBtn")
+        page.wait_for_selector("#homeView:not(.hidden)")
+        self.assertIn("0 篇", page.text_content(".mode-card.m-custom_text .mode-meta"))
+
+
+if __name__ == "__main__":
+    unittest.main()
