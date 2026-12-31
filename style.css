@@ -31,7 +31,6 @@ body:is([data-mode="life_situations"],[data-mode="life_stories"]){--accent:#db27
 body[data-mode="general_legal_docs"]{--accent:#475569;--current-bg:#e2e8f0;--current-border:#94a3b8;--active-line-bg:rgba(71,85,105,.08)}
 body[data-mode="litigation_legal_docs"]{--accent:#c2410c;--current-bg:#ffedd5;--current-border:#fdba74;--active-line-bg:rgba(194,65,12,.08)}
 body[data-mode="classical_texts"]{--accent:#b91c1c;--current-bg:#fee2e2;--current-border:#fca5a5;--active-line-bg:rgba(185,28,28,.08)}
-body[data-mode="custom_words"]{--accent:#4d7c0f;--current-bg:#ecfccb;--current-border:#bef264;--active-line-bg:rgba(77,124,15,.08)}
 body[data-mode="custom_text"]{--accent:#9333ea;--current-bg:#f3e8ff;--current-border:#d8b4fe;--active-line-bg:rgba(147,51,234,.08)}
 body[data-mode="bottlenecks"]{--accent:#f59e0b;--current-bg:#fef3c7;--current-border:#fcd34d;--active-line-bg:rgba(245,158,11,.08)}
 /* ===== 9 themes (dark) ===== */
@@ -44,7 +43,6 @@ html[data-theme="dark"] body:is([data-mode="life_situations"],[data-mode="life_s
 html[data-theme="dark"] body[data-mode="general_legal_docs"]{--accent:#94a3b8;--current-bg:#1e293b;--current-border:#475569;--active-line-bg:rgba(148,163,184,.16)}
 html[data-theme="dark"] body[data-mode="litigation_legal_docs"]{--accent:#fb923c;--current-bg:#431407;--current-border:#c2410c;--active-line-bg:rgba(251,146,60,.16)}
 html[data-theme="dark"] body[data-mode="classical_texts"]{--accent:#f87171;--current-bg:#450a0a;--current-border:#b91c1c;--active-line-bg:rgba(248,113,113,.16)}
-html[data-theme="dark"] body[data-mode="custom_words"]{--accent:#a3e635;--current-bg:#1a2e05;--current-border:#65a30d;--active-line-bg:rgba(163,230,53,.16)}
 html[data-theme="dark"] body[data-mode="custom_text"]{--accent:#c084fc;--current-bg:#3b0764;--current-border:#9333ea;--active-line-bg:rgba(192,132,252,.16)}
 html[data-theme="dark"] body[data-mode="bottlenecks"]{--accent:#fbbf24;--current-bg:#451a03;--current-border:#f59e0b;--active-line-bg:rgba(251,191,36,.16)}
 html,body{margin:0;padding:0}
@@ -203,7 +201,6 @@ kbd{
 .mode-card.m-general_legal_docs{--card-accent:#475569;--card-soft:rgba(71,85,105,.14)}
 .mode-card.m-litigation_legal_docs{--card-accent:#c2410c;--card-soft:rgba(194,65,12,.14)}
 .mode-card.m-classical_texts{--card-accent:#b91c1c;--card-soft:rgba(185,28,28,.14)}
-.mode-card.m-custom_words{--card-accent:#4d7c0f;--card-soft:rgba(77,124,15,.14)}
 .mode-card.m-custom_text{--card-accent:#9333ea;--card-soft:rgba(147,51,234,.14)}
 html[data-theme="dark"] .mode-card.m-words{--card-accent:#60a5fa;--card-soft:rgba(96,165,250,.20)}
 html[data-theme="dark"] .mode-card.m-sentences{--card-accent:#34d399;--card-soft:rgba(52,211,153,.20)}
@@ -214,7 +211,6 @@ html[data-theme="dark"] .mode-card.m-life_situations{--card-accent:#f472b6;--car
 html[data-theme="dark"] .mode-card.m-general_legal_docs{--card-accent:#94a3b8;--card-soft:rgba(148,163,184,.20)}
 html[data-theme="dark"] .mode-card.m-litigation_legal_docs{--card-accent:#fb923c;--card-soft:rgba(251,146,60,.20)}
 html[data-theme="dark"] .mode-card.m-classical_texts{--card-accent:#f87171;--card-soft:rgba(248,113,113,.20)}
-html[data-theme="dark"] .mode-card.m-custom_words{--card-accent:#a3e635;--card-soft:rgba(163,230,53,.20)}
 html[data-theme="dark"] .mode-card.m-custom_text{--card-accent:#c084fc;--card-soft:rgba(192,132,252,.20)}
 .footer{margin-top:26px;color:var(--muted);font-size:13px;text-align:center}
 .footer-github{white-space:nowrap;color:var(--accent);text-decoration:none;font-weight:600;transition:opacity .15s ease;text-underline-offset:3px}

@@ -36,10 +36,9 @@
     "繁體中文打字練習",
     "打字速度與準確率即時測驗 (WPM / CPM)",
     "支援注音、倉頡、速成、嘸蝦米輸入法",
-    "支援載入 .cin 字根表與拆字輪盤輔助",
+    "支援載入任意輸入法的 .cin 碼表與拆字輪盤輔助",
     "打字卡鍵瓶頸分析診斷",
     "自訂文章練習模式",
-    "自訂詞表匯入練習",
     "免安裝 PWA 離線可用"
   ]
 }
@@ -117,7 +116,7 @@
   <div class="progress-track" aria-hidden="true"><div id="progressBar" class="progress-bar"></div></div>
 
   <div class="cangjie-bar">
-    <div id="cangjieHint" class="cangjie-hint" aria-live="polite" title="目前要打的字之拆字（倉頡／嘸蝦米／速成三方塊橫向反向環滾輪，拖曳/滾輪/箭頭切換；組字時凍結）">拆字：—</div>
+    <div id="cangjieHint" class="cangjie-hint" aria-live="polite" title="目前要打的字之拆字（注音／倉頡／嘸蝦米／速成／自訂橫向反向環滾輪，拖曳/滾輪/箭頭切換；組字時凍結）">拆字：—</div>
     <div class="practice-opts">
       <label class="auto-advance-label endless-group" id="endlessLabel" title="開啟無盡模式持續練習不結算，或指定題數後結算">
         <input type="checkbox" id="endlessCheck" />
@@ -136,6 +135,7 @@
           <option value="cangjie">倉頡</option>
           <option value="boshiamy">嘸蝦米</option>
           <option value="sucheng">速成</option>
+          <option value="custom">自訂</option>
         </select>
       </label>
     </div>
@@ -316,27 +316,6 @@
     <div class="modal-actions">
       <button id="startCustomBtn" class="btn primary" type="button">開始練習</button>
       <button id="cancelCustomBtn" class="btn" type="button">取消</button>
-    </div>
-  </div>
-</div>
-
-<div id="customWordsOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="customWordsTitle">
-  <div class="modal custom-modal">
-    <div class="stats-modal-head">
-      <h2 id="customWordsTitle">自訂詞表</h2>
-      <button id="closeCustomWordsBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
-    </div>
-    <p class="custom-modal-sub" id="customWordsSub">每行一個詞，也可以用空格或頓號隔開。詞旁邊附的編碼會自動略過。</p>
-    <textarea id="customWordsInput" class="custom-textarea" rows="8" aria-label="詞表內容" aria-describedby="customWordsSub customWordsError" placeholder="蘋果&#10;香蕉&#10;鳳梨"></textarea>
-    <div class="custom-meta-row">
-      <span id="customWordsCount">共 0 個詞</span>
-      <button id="importWordsBtn" class="btn small" type="button">匯入檔案（.txt、.csv）</button>
-      <input type="file" id="wordsFileInput" accept=".txt,.csv,.tsv,text/plain,text/csv" class="hidden-file-input" />
-    </div>
-    <div id="customWordsError" class="custom-error hidden" role="alert"></div>
-    <div class="modal-actions">
-      <button id="startWordsBtn" class="btn primary" type="button">開始練習</button>
-      <button id="cancelWordsBtn" class="btn" type="button">取消</button>
     </div>
   </div>
 </div>

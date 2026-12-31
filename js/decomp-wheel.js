@@ -1,12 +1,13 @@
 // js/decomp-wheel.js — 拆字與鍵位提示（注音 / 倉頡 / 嘸蝦米 / 速成）3D 橫向反向環滾輪模組
 
-import { CANGJIE_RADICAL, BOPOMOFO_TO_KEY, PUNCT_KEY_MAP } from "./constants.js?v=4900e372ab";
+import { CANGJIE_RADICAL, BOPOMOFO_TO_KEY, PUNCT_KEY_MAP, escapeHtml } from "./constants.js?v=4900e372ab";
 
 export const DECOMP_METHODS = [
   { key: "bopomofo", label: "注音", dataKey: "zhuyin" },
   { key: "cangjie", label: "倉頡", dataKey: "cangjie" },
   { key: "boshiamy", label: "嘸蝦米", dataKey: "boshiamy" },
   { key: "sucheng", label: "速成", dataKey: "sucheng" },
+  { key: "custom", label: "自訂", dataKey: "custom" },
 ];
 
 export const DECOMP_RING_STEP = 26;
@@ -49,7 +50,16 @@ export function suchengCodeForChar(ch, CANGJIE) {
 
 export function decompositionFor(ch, method, dictionaries = {}) {
   if (!ch) return null;
-  const { BOSHIAMY, CANGJIE, ZHUYIN } = dictionaries;
+  const { BOSHIAMY, CANGJIE, ZHUYIN, CUSTOM } = dictionaries;
+  if (method === "custom") {
+    if (!CUSTOM) return { missing: "尚未匯入碼表" };
+    const code = Object.hasOwn(CUSTOM.chars, ch) ? CUSTOM.chars[ch] : null;
+    if (!code) return { missing: "查無拆字" };
+    const letters = Array.from(code);
+    const hasNames = letters.some((c) => CUSTOM.keys[c] && CUSTOM.keys[c].toLowerCase() !== c);
+    if (!hasNames) return { code, radicals: null, lettersOnly: true };
+    return { code, radicals: letters.map((c) => CUSTOM.keys[c] || c).join(" ") };
+  }
   if (method === "bopomofo") {
     if (!ZHUYIN) return { missing: "字庫未載入" };
     const zy = (ZHUYIN.chars ? ZHUYIN.chars[ch] : ZHUYIN[ch]) || null;
@@ -92,13 +102,14 @@ export function decompositionFor(ch, method, dictionaries = {}) {
 }
 
 export function decompositionCardHTML(ch, methodKey, dictionaries = {}) {
-  const label = methodLabel(methodKey);
+  const { BOSHIAMY, CUSTOM } = dictionaries;
+  const isCustom = methodKey === "custom";
+  const label = isCustom && CUSTOM && CUSTOM.name ? escapeHtml(CUSTOM.name) : methodLabel(methodKey);
   if (!ch) return `<span class="decomp-name">${label}</span> ： —`;
-  const { BOSHIAMY } = dictionaries;
-  if (methodKey === "boshiamy" && !BOSHIAMY) {
+  if ((methodKey === "boshiamy" && !BOSHIAMY) || (isCustom && !CUSTOM)) {
     return `<span class="decomp-name">${label}</span> ： <span class="decomp-import-btn" role="button" tabindex="0" title="點擊匯入碼表">匯入 .cin 檔</span>`;
   }
-  const reloadBtn = methodKey === "boshiamy" ? ` <button type="button" class="decomp-reload-btn" title="重新上傳或更換碼表" aria-label="重新上傳或更換碼表">⚙️</button>` : "";
+  const reloadBtn = methodKey === "boshiamy" || isCustom ? ` <button type="button" class="decomp-reload-btn" title="重新上傳或更換碼表" aria-label="重新上傳或更換碼表">⚙️</button>` : "";
   if (PUNCT_KEY_MAP[ch] || /^[\x00-\x7f]$/.test(ch)) {
     return `<span class="decomp-name">${label}</span> <strong>${ch}</strong> ： 照打${reloadBtn}`;
   }
@@ -111,9 +122,9 @@ export function decompositionCardHTML(ch, methodKey, dictionaries = {}) {
   }
   if (dec && dec.lettersOnly) {
     const letters = Array.from(dec.code).map((c) => c.toUpperCase()).join(" ");
-    return `<span class="decomp-name">${label}</span> <strong>${ch}</strong> ： <span class="cj-letters">${letters}</span>${reloadBtn}`;
+    return `<span class="decomp-name">${label}</span> <strong>${ch}</strong> ： <span class="cj-letters">${escapeHtml(letters)}</span>${reloadBtn}`;
   }
-  return `<span class="decomp-name">${label}</span> <strong>${ch}</strong> ： <span class="cj-radicals">${dec.radicals}</span> <span class="cj-code">${dec.code}</span>`;
+  return `<span class="decomp-name">${label}</span> <strong>${ch}</strong> ： <span class="cj-radicals">${escapeHtml(dec.radicals)}</span> <span class="cj-code">${escapeHtml(dec.code)}</span>${reloadBtn}`;
 }
 
 export function clearDecompWheel() {
@@ -248,7 +259,7 @@ export function setDecompWheelTargetOffset(offset) {
 export function buildDecompWheel(container, ch, initialMethod, dictionaries, callbacks = {}) {
   const startIdx = Math.max(0, methodIndex(initialMethod));
   container.innerHTML =
-    `<span class="decomp-wheel" role="group" aria-label="拆字輸入法滾輪：注音、倉頡、嘸蝦米、速成" tabindex="0">` +
+    `<span class="decomp-wheel" role="group" aria-label="拆字輸入法滾輪：注音、倉頡、嘸蝦米、速成、自訂" tabindex="0">` +
     `<span class="decomp-wheel-track"></span></span>`;
   const viewport = container.querySelector(".decomp-wheel");
   const track = container.querySelector(".decomp-wheel-track");
@@ -322,7 +333,7 @@ export function bindDecompWheelEvents(cangjieHint, callbacks = {}) {
     if (importBtn || reloadBtn) {
       e.preventDefault();
       e.stopPropagation();
-      if (typeof callbacks.openBoshiamyModal === "function") callbacks.openBoshiamyModal();
+      if (typeof callbacks.openBoshiamyModal === "function") callbacks.openBoshiamyModal((importBtn || reloadBtn).closest(".decomp-wheel-card").dataset.method);
       return;
     }
   });
@@ -334,7 +345,7 @@ export function bindDecompWheelEvents(cangjieHint, callbacks = {}) {
       if (importBtn || reloadBtn) {
         e.preventDefault();
         e.stopPropagation();
-        if (typeof callbacks.openBoshiamyModal === "function") callbacks.openBoshiamyModal();
+        if (typeof callbacks.openBoshiamyModal === "function") callbacks.openBoshiamyModal((importBtn || reloadBtn).closest(".decomp-wheel-card").dataset.method);
       }
     }
   });

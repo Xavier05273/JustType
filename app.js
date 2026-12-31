@@ -3,7 +3,7 @@
 
 import {
   LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_LAYOUT, LS_DECOMP,
-  LS_CUSTOM_TEXT, LS_CUSTOM_WORDS, LS_CHAT_THEME, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
+  LS_CUSTOM_TEXT, LS_CHAT_THEME, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
   CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, PUNCT_MAP, ROUND_TARGET, MODES,
   LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
 } from "./js/constants.js?v=4900e372ab";
@@ -11,10 +11,10 @@ import {
 import {
   loadJSON, saveJSON, loadBest, loadHist, openIndexedDB, loadTableFromIDB, saveTableToIDB,
   fetchOrLoadCached, removeTablesFromIDB, loadBoshiamyFromIDB, saveBoshiamyToIDB,
-  updateTableInIDB, IDB_KEY_BOSHIAMY, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_KEY_WEAKNESS, IDB_OLD_KEYS
+  updateTableInIDB, IDB_KEY_BOSHIAMY, IDB_KEY_CUSTOM_CIN, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_KEY_WEAKNESS, IDB_OLD_KEYS
 } from "./js/storage.js?v=4900e372ab";
 
-import { parseCinTable } from "./js/cin-parser.js?v=4900e372ab";
+import { parseCinTable, parseCustomCin, decodeCinFile } from "./js/cin-parser.js?v=4900e372ab";
 import { zhuyinAt } from "./js/zhuyin.js?v=4900e372ab";
 import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js?v=4900e372ab";
 import {
@@ -41,7 +41,6 @@ import {
   buildChatState, chooseReply, choicePreview, remainingReplyChars, CHAT_THEMES, normalizeChatTheme
 } from "./js/chat-mode.js?v=4900e372ab";
 
-import { parseWordList, wordListError, decodeWordFile } from "./js/word-list.js?v=4900e372ab";
 import { FEEDBACK_MAX, submitFeedback } from "./js/feedback.js?v=4900e372ab";
 
 // ---- DOM 選擇器與快取節點 ----
@@ -104,9 +103,6 @@ const customModalSub = $("#customModalSub");
 let isCustomJsonMode = false;
 let openCustomTextModal = null;
 let closeCustomTextModal = null;
-const customWordsOverlay = $("#customWordsOverlay");
-let openCustomWordsModal = null;
-let closeCustomWordsModal = null;
 let openBoshiamyModal = null;
 let closeBoshiamyModal = null;
 let closeWeaknessPage = null;
@@ -118,6 +114,8 @@ let DATA = null;
 let ZHUYIN = null;
 let CANGJIE = null;
 let BOSHIAMY = null;
+let CUSTOM = null; // 使用者匯入的 .cin：{ name, keys, chars }
+let cinImportTarget = "boshiamy";
 let decompMethod = "cangjie";
 let state = null;
 let carousel = null;
@@ -376,8 +374,6 @@ const SINGLE_TEXT_MODES = ["custom_text", "bottlenecks"];
 function getModeSettleTarget(modeKey) {
   if (SINGLE_TEXT_MODES.includes(modeKey)) return 1;
   const defaults = { words: 10, sentences: 5 };
-  // 詞表不到 10 個詞時，一輪就是整份詞表
-  if (modeKey === "custom_words") defaults.custom_words = Math.min(10, DATA.custom_words.texts.length || 1);
   const defaultVal = defaults[modeKey] !== undefined ? defaults[modeKey] : 1;
   const custom = loadJSON(LS_SETTLE_COUNT, {});
   if (custom && typeof custom[modeKey] === "number" && custom[modeKey] >= 1) {
@@ -472,15 +468,6 @@ function ensureCustomData() {
   }
 }
 
-// ---- 自訂詞表處理 ----
-function ensureCustomWords() {
-  const words = parseWordList(localStorage.getItem(LS_CUSTOM_WORDS));
-  DATA.custom_words = {
-    label: "自訂詞表",
-    texts: words.map((text, i) => ({ id: "custom-word-" + i, text }))
-  };
-}
-
 // ---- 弱點字紀錄 ----
 let weaknessSaved = Promise.resolve();
 
@@ -505,7 +492,6 @@ function interruptTyping() {
 // ---- 首頁 3D 卡片輪播 ----
 function renderHome() {
   ensureCustomData();
-  ensureCustomWords();
   const best = loadBest();
   modeGrid.innerHTML = "";
   modeGrid.style.pointerEvents = "none";
@@ -514,7 +500,6 @@ function renderHome() {
   MODES.forEach((m, idx) => {
     if (m.hidden) return;
     const isCustom = m.key === "custom_text";
-    const isCustomWords = m.key === "custom_words";
     const items = (DATA[m.dataKey] && DATA[m.dataKey].texts) || [];
     const b = best[m.key];
     const card = document.createElement("button");
@@ -522,32 +507,28 @@ function renderHome() {
     card.type = "button";
     card.dataset.modeKey = m.key;
     card.dataset.index = idx;
-    const isEmpty = isModeEmpty(m.key) && !isCustomWords;
+    const isEmpty = isModeEmpty(m.key);
     card.classList.toggle("is-empty", isEmpty);
     card.setAttribute("aria-label", m.title + (isEmpty ? "，題目準備中" : "，點擊開始練習"));
 
     const customSub = isCustom && items.length > 0
       ? `<span>長度 <strong>${Array.from(items[0].text).length} 字</strong></span>`
-      : isCustomWords && items.length > 0
-      ? `<span>詞表 <strong>${items.length} 個詞</strong></span>`
-      : `<span>題庫 <strong>${isCustom || isCustomWords ? "尚未設定" : items.length + " 題"}</strong></span>`;
-    const editLabel = isCustomWords ? "編輯詞表" : "編輯文本";
+      : `<span>題庫 <strong>${isCustom ? (items.length ? "已設定" : "尚未設定") : items.length + " 題"}</strong></span>`;
 
     card.innerHTML =
       `<span class="mode-card-bar" aria-hidden="true"></span>` +
-      ((isCustom || isCustomWords) && items.length > 0 ? `<span class="mode-card-edit" title="${editLabel}" aria-label="${editLabel}">✎</span>` : "") +
+      (isCustom && items.length > 0 ? `<span class="mode-card-edit" title="編輯文本" aria-label="編輯文本">✎</span>` : "") +
       `<h3>${m.title}</h3><p>${m.desc}</p>` +
       `<div class="mode-meta">${customSub}` +
       `<span>個人最佳 <strong>${b ? b.wpm + " 字/分 · " + b.acc + "%" : "—"}</strong></span></div>` +
       `<span class="mode-card-go">${isEmpty ? "題目準備中" : "開始挑戰 →"}</span>`;
 
-    if (isCustom || isCustomWords) {
+    if (isCustom) {
       const editBtn = card.querySelector(".mode-card-edit");
       if (editBtn) {
         editBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          if (isCustomWords) openCustomWordsModal();
-          else openCustomTextModal();
+          openCustomTextModal();
         });
       }
     }
@@ -687,10 +668,6 @@ function onCardClicked(idx) {
         return;
       }
     }
-    if (modeKey === "custom_words" && isModeEmpty(modeKey)) {
-      openCustomWordsModal();
-      return;
-    }
     if (modeKey === "life_situations") {
       chatVersionOverlay.classList.remove("hidden");
       $("#chatVersionNew").focus();
@@ -822,8 +799,7 @@ function showPractice() {
   practiceView.classList.remove("hidden");
   document.body.classList.add("is-practicing");
   if (changeCustomTextBtn) {
-    changeCustomTextBtn.classList.toggle("hidden", !["custom_text", "custom_words"].includes(state.modeKey));
-    changeCustomTextBtn.textContent = state.modeKey === "custom_words" ? "更換詞表" : "更換文章";
+    changeCustomTextBtn.classList.toggle("hidden", state.modeKey !== "custom_text");
   }
   const restartBtnEl = $("#restartBtn");
   if (restartBtnEl) {
@@ -852,7 +828,7 @@ function straySpans(typed, target, offset) {
 function checkEnglishProtection(val) {
   if (!state || state.finished || state.composing) return false;
   if (state.modeKey === "mixed_zh_en") return false;
-  if (getCurrentLayout() === "boshiamy") return false;
+  if (["boshiamy", "custom"].includes(getCurrentLayout())) return false;
 
   const li = state.lineIdx;
   const typed = Array.from(val || "");
@@ -1147,7 +1123,7 @@ function createPracticeInput() {
       state.imePreedit = state.nextImePreedit;
       const val = e.target.value;
       const layoutNow = getCurrentLayout();
-      const isCodeNow = layoutNow === "cangjie" || layoutNow === "boshiamy" || layoutNow === "sucheng";
+      const isCodeNow = layoutNow === "cangjie" || layoutNow === "boshiamy" || layoutNow === "sucheng" || layoutNow === "custom";
       const hasTrailingPreedit = isCodeNow
         ? /[a-zA-Z日月金木水火土竹戈十大中一弓人心手口尸廿山女田難卜重]$/.test(val)
         : ZHUYIN_PREEDIT.test(val);
@@ -1487,6 +1463,7 @@ function renderOnKeyboard() {
   const layout = (loadJSON(LS_ONKB, {}) || {}).layout || (layoutSelect ? layoutSelect.value : "bopomofo");
   if (onKeyboard.dataset.layout !== layout) {
     buildOnKeyboard(layout, onKeyboard, {
+      keyNames: CUSTOM && CUSTOM.keys,
       onKeyPointerDown: (item, key) => {
         if (item.type === "back") {
           clearKeyError(onKeyboard, state);
@@ -1512,10 +1489,10 @@ function renderOnKeyboard() {
     });
   }
 
-  const isBoshiamyUninitialized = layout === "boshiamy" && !BOSHIAMY;
-  onKeyboardWrap.classList.toggle("is-uninitialized", isBoshiamyUninitialized);
+  const needsTable = (layout === "boshiamy" && !BOSHIAMY) || (layout === "custom" && !CUSTOM);
+  onKeyboardWrap.classList.toggle("is-uninitialized", needsTable);
   let overlay = onKeyboard.querySelector(".on-kb-overlay");
-  if (isBoshiamyUninitialized) {
+  if (needsTable) {
     if (!overlay) {
       overlay = document.createElement("div");
       overlay.className = "on-kb-overlay";
@@ -1525,7 +1502,7 @@ function renderOnKeyboard() {
         btn.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (typeof openBoshiamyModal === "function") openBoshiamyModal();
+          if (typeof openBoshiamyModal === "function") openBoshiamyModal(layout);
         });
       }
       onKeyboard.appendChild(overlay);
@@ -1728,9 +1705,24 @@ function lettersFromPreedit(preedit) {
   return res;
 }
 
+// 自訂碼表的組字內容可能是按鍵本身，也可能是字根名稱；從結尾往前取出，還原成按鍵
+function customKeysFromPreedit(preedit) {
+  const { keys } = CUSTOM;
+  const used = CUSTOM.used || (CUSTOM.used = new Set(Object.values(CUSTOM.chars).join("")));
+  const byName = CUSTOM.byName || (CUSTOM.byName = new Map(Object.entries(keys).map(([k, name]) => [name, k])));
+  const chars = Array.from(preedit || "");
+  const res = [];
+  for (let i = chars.length - 1; i >= 0; i--) {
+    const key = byName.get(chars[i]) || chars[i].toLowerCase();
+    if (!used.has(key)) break;
+    res.unshift(key);
+  }
+  return res;
+}
+
 // 拆字用的字典；注音帶入目前上下文的讀音，多音字才不會顯示錯
 function dictionariesFor(ch, zhuyin) {
-  return { BOSHIAMY, CANGJIE, ZHUYIN: ZHUYIN && { chars: { [ch]: zhuyin } } };
+  return { BOSHIAMY, CUSTOM, CANGJIE, ZHUYIN: ZHUYIN && { chars: { [ch]: zhuyin } } };
 }
 
 function paintCangjieHint() {
@@ -1788,8 +1780,8 @@ function syncLayoutSelectors(layout) {
 
 function bindDecompWheel() {
   bindDecompWheelEvents(cangjieHint, {
-    openBoshiamyModal: () => {
-      if (typeof openBoshiamyModal === "function") openBoshiamyModal();
+    openBoshiamyModal: (method) => {
+      if (typeof openBoshiamyModal === "function") openBoshiamyModal(method);
     },
     focusCurrent: () => focusCurrent()
   });
@@ -1805,7 +1797,8 @@ function paintOnKeyboard() {
   const isCangjie = layout === "cangjie";
   const isBoshiamy = layout === "boshiamy";
   const isSucheng = layout === "sucheng";
-  const isCodeLayout = isCangjie || isBoshiamy || isSucheng;
+  const isCustom = layout === "custom";
+  const isCodeLayout = isCangjie || isBoshiamy || isSucheng || isCustom;
 
   onKeyboard.querySelectorAll(".on-kb-key").forEach((k) => k.classList.remove("is-next"));
   clearCurrentExpectedKey();
@@ -1822,22 +1815,25 @@ function paintOnKeyboard() {
     const isPunctOrAscii = PUNCT_KEY_MAP[curChar] || /^[\x00-\x7F]$/.test(curChar);
     if (!isPunctOrAscii) {
       if (isBoshiamy) code = BOSHIAMY ? (BOSHIAMY[curChar] || null) : null;
+      else if (isCustom) code = CUSTOM && Object.hasOwn(CUSTOM.chars, curChar) ? CUSTOM.chars[curChar] : null;
       else if (isSucheng) code = suchengCodeForChar(curChar, CANGJIE);
       else code = lookupCangjieForChar(curChar, CANGJIE);
     }
     if (code) {
       const keySequence = Array.from(code).map((letter) => ({
-        sym: isBoshiamy ? letter.toUpperCase() : (CANGJIE_RADICAL[letter] || letter),
+        sym: isBoshiamy || isCustom ? letter.toUpperCase() : (CANGJIE_RADICAL[letter] || letter),
         key: letter,
-        label: isBoshiamy
+        label: isBoshiamy || isCustom
           ? letter.toUpperCase()
           : `${CANGJIE_RADICAL[letter] || letter} (${letter.toUpperCase()})`,
       }));
       keySequence.push({ sym: "空白", key: " ", isSpace: true, label: "空白 (選字)" });
 
       let typedSteps = 0;
-      const validLetters = isBoshiamy ? (l) => /^[a-z]$/.test(l) : (l) => CANGJIE_RADICAL[l];
-      let typedLetters = lettersFromPreedit(info.composingSlice).filter(validLetters);
+      const validLetters = isCustom ? (l) => l !== " " : isBoshiamy ? (l) => /^[a-z]$/.test(l) : (l) => CANGJIE_RADICAL[l];
+      let typedLetters = isCustom
+        ? customKeysFromPreedit(state.composing ? state.imePreedit : "")
+        : lettersFromPreedit(info.composingSlice).filter(validLetters);
       if (!typedLetters.length && curKeys.length) typedLetters = curKeys.filter(validLetters);
 
       while (
@@ -1993,6 +1989,13 @@ function getComposedDisplay(li) {
   const nextTargetChar = targetChars[strippedChars.length];
   if (!nextTargetChar || !/[a-zA-Z]/.test(nextTargetChar)) {
     stripped = stripped.replace(/[a-zA-Z日月金木水火土竹戈十大中一弓人心手口尸廿山女田難卜重]+$/, "");
+  }
+
+  // 3) 自訂碼表的編碼可能是數字、標點或其他字根名稱，還在拆碼時同樣不算打好的字
+  if (CUSTOM && getCurrentLayout() === "custom" && preedit && val.endsWith(preedit)) {
+    const pending = customKeysFromPreedit(preedit).length;
+    const done = Array.from(val).slice(0, -pending || undefined);
+    if (pending && done.length < Array.from(stripped).length) stripped = done.join("");
   }
 
   return stripped;
@@ -2642,7 +2645,6 @@ function updateInert() {
     document.getElementById("resultOverlay"),
     document.getElementById("statsOverlay"),
     document.getElementById("customTextOverlay"),
-    customWordsOverlay,
     chatVersionOverlay,
     feedbackOverlay,
     document.getElementById("boshiamyImportOverlay")
@@ -2662,7 +2664,6 @@ function initModalInertObserver() {
     document.getElementById("resultOverlay"),
     document.getElementById("statsOverlay"),
     document.getElementById("customTextOverlay"),
-    customWordsOverlay,
     chatVersionOverlay,
     feedbackOverlay,
     document.getElementById("boshiamyImportOverlay")
@@ -3214,101 +3215,9 @@ function bindGlobal() {
   }
   if (changeCustomTextBtn) {
     changeCustomTextBtn.addEventListener("click", () => {
-      if (state && state.modeKey === "custom_words") openCustomWordsModal();
-      else openCustomTextModal();
+      openCustomTextModal();
     });
   }
-
-  const wordsInput = $("#customWordsInput");
-  const wordsError = $("#customWordsError");
-  const wordsFileInput = $("#wordsFileInput");
-
-  function setWordsError(msg) {
-    wordsError.textContent = msg;
-    wordsError.classList.toggle("hidden", !msg);
-    wordsInput.classList.toggle("is-invalid", !!msg);
-  }
-
-  function updateWordsMeta() {
-    setWordsError("");
-    $("#customWordsCount").textContent = `共 ${parseWordList(wordsInput.value).length.toLocaleString()} 個詞`;
-  }
-
-  openCustomWordsModal = function () {
-    wordsInput.value = localStorage.getItem(LS_CUSTOM_WORDS) || "";
-    updateWordsMeta();
-    customWordsOverlay.classList.remove("hidden");
-    setTimeout(() => wordsInput.focus(), 50);
-  };
-
-  closeCustomWordsModal = function () {
-    customWordsOverlay.classList.add("hidden");
-    if (!practiceView.classList.contains("hidden")) focusCurrent();
-  };
-
-  // 檔案內容先放進文字框讓人看過，按「開始練習」才存起來
-  async function importWordsFile(file) {
-    try {
-      const words = parseWordList(decodeWordFile(await file.arrayBuffer()));
-      if (!words.length) {
-        setWordsError("檔案裡找不到詞");
-        return;
-      }
-      wordsInput.value = words.join("\n");
-      updateWordsMeta();
-      setWordsError(wordListError(words));
-    } catch (err) {
-      setWordsError(err.message || "檔案讀取失敗，請重新嘗試");
-    }
-  }
-
-  function startCustomWords() {
-    const words = parseWordList(wordsInput.value);
-    const error = wordListError(words);
-    if (error) {
-      setWordsError(error);
-      wordsInput.focus();
-      return;
-    }
-    try {
-      localStorage.setItem(LS_CUSTOM_WORDS, words.join("\n"));
-    } catch {
-      setWordsError("瀏覽器的儲存空間不足，詞表沒有存起來");
-      return;
-    }
-    // 換了詞表就重新抽題，練到一半的這一輪不併入新詞表的成績
-    delete QUEUE.custom_words;
-    if (state && state.modeKey === "custom_words") {
-      saveWeakness(false);
-      state.sessionCompleted = 0;
-    }
-    ensureCustomWords();
-    closeCustomWordsModal();
-    startRound("custom_words");
-  }
-
-  wordsInput.addEventListener("input", updateWordsMeta);
-  // 一次貼上幾千行時，瀏覽器內建的貼上會卡住數十秒，改為直接寫入
-  wordsInput.addEventListener("paste", (e) => {
-    const text = e.clipboardData ? e.clipboardData.getData("text/plain") : "";
-    if (text.length < 2000) return;
-    e.preventDefault();
-    wordsInput.setRangeText(text, wordsInput.selectionStart, wordsInput.selectionEnd, "end");
-    updateWordsMeta();
-  });
-  $("#importWordsBtn").addEventListener("click", () => {
-    wordsFileInput.value = "";
-    wordsFileInput.click();
-  });
-  wordsFileInput.addEventListener("change", () => {
-    if (wordsFileInput.files[0]) importWordsFile(wordsFileInput.files[0]);
-  });
-  $("#startWordsBtn").addEventListener("click", startCustomWords);
-  $("#cancelWordsBtn").addEventListener("click", closeCustomWordsModal);
-  $("#closeCustomWordsBtn").addEventListener("click", closeCustomWordsModal);
-  customWordsOverlay.addEventListener("click", (e) => {
-    if (e.target === customWordsOverlay) closeCustomWordsModal();
-  });
 
   function showBoshiamyStatus(msg, type = "info") {
     if (!boshiamyStatusMsg) return;
@@ -3323,8 +3232,12 @@ function bindGlobal() {
     boshiamyStatusMsg.textContent = "";
   }
 
-  openBoshiamyModal = function () {
+  // 嘸蝦米與自訂碼表共用同一個匯入視窗
+  openBoshiamyModal = function (target = "boshiamy") {
     if (!boshiamyImportOverlay) return;
+    cinImportTarget = target;
+    $("#boshiamyModalTitle").textContent = target === "custom" ? "匯入自己的碼表" : "啟用嘸蝦米模式";
+    boshiamyFileInput.value = "";
     hideBoshiamyStatus();
     boshiamyImportOverlay.classList.remove("hidden");
   };
@@ -3340,19 +3253,29 @@ function bindGlobal() {
 
   async function handleBoshiamyFile(file) {
     if (!file) return;
+    const isCustom = cinImportTarget === "custom";
     showBoshiamyStatus("正在讀取並解析碼表檔案…", "info");
     try {
-      const text = await file.text();
-      const table = parseCinTable(text);
+      const text = decodeCinFile(await file.arrayBuffer());
+      const custom = isCustom ? parseCustomCin(text) : null;
+      const table = isCustom ? custom && custom.chars : parseCinTable(text);
       if (!table || Object.keys(table).length === 0) {
         showBoshiamyStatus("解析失敗：找不到有效的碼表字元對照（需包含 %chardef 區塊或 key/char 對照）", "error");
         return;
       }
       const count = Object.keys(table).length;
       showBoshiamyStatus(`成功解析 ${count} 個字元！正在儲存至本機資料庫…`, "info");
-      await saveBoshiamyToIDB(table);
-      BOSHIAMY = table;
-      showBoshiamyStatus(`已啟用嘸蝦米模式（共 ${count} 字）！`, "success");
+      let saved;
+      if (isCustom) {
+        saved = await saveTableToIDB(IDB_KEY_CUSTOM_CIN, custom);
+        CUSTOM = custom;
+        if (onKeyboard) onKeyboard.dataset.layout = ""; // 字根名稱換了，鍵盤要重畫
+      } else {
+        saved = await saveBoshiamyToIDB(table);
+        BOSHIAMY = table;
+      }
+      const label = isCustom ? `「${custom.name || "自訂"}」碼表` : "嘸蝦米模式";
+      showBoshiamyStatus(`已啟用${label}（共 ${count} 字）！` + (saved ? "" : "但無法存在這個瀏覽器，下次要重新匯入"), "success");
       setTimeout(() => {
         closeBoshiamyModal();
         if (state && !state.finished) {
@@ -3418,10 +3341,6 @@ function bindGlobal() {
       }
       if (customTextOverlay && !customTextOverlay.classList.contains("hidden")) {
         closeCustomTextModal();
-        return;
-      }
-      if (!customWordsOverlay.classList.contains("hidden")) {
-        closeCustomWordsModal();
         return;
       }
       if (!weaknessPage.classList.contains("hidden")) {
@@ -3709,9 +3628,9 @@ async function init() {
   const savedDecomp = loadJSON(LS_DECOMP, null);
   const savedOnkb = (loadJSON(LS_ONKB, {}) || {}).layout;
   const migratedOnkb = savedOnkb === "qwerty" ? "boshiamy" : savedOnkb;
-  const initialMethod = ["bopomofo", "cangjie", "boshiamy", "sucheng"].includes(savedDecomp)
+  const initialMethod = ["bopomofo", "cangjie", "boshiamy", "sucheng", "custom"].includes(savedDecomp)
     ? savedDecomp
-    : (["bopomofo", "cangjie", "boshiamy", "sucheng"].includes(migratedOnkb) ? migratedOnkb : "bopomofo");
+    : (["bopomofo", "cangjie", "boshiamy", "sucheng", "custom"].includes(migratedOnkb) ? migratedOnkb : "bopomofo");
   decompMethod = initialMethod;
   renderHome();
   bindGlobal();
@@ -3720,10 +3639,15 @@ async function init() {
   Promise.all([
     fetchOrLoadCached(IDB_KEY_ZHUYIN, "data/zhuyin.json").then((d) => { ZHUYIN = d; }).catch(() => { ZHUYIN = null; }),
     fetchOrLoadCached(IDB_KEY_CANGJIE, "data/cangjie.json").then((d) => { CANGJIE = d; }).catch(() => { CANGJIE = null; }),
+    loadTableFromIDB(IDB_KEY_CUSTOM_CIN).then((d) => { CUSTOM = d; }),
     loadBoshiamyFromIDB().then((d) => { BOSHIAMY = d; }).catch(() => { BOSHIAMY = null; }),
   ]).then(() => {
     removeTablesFromIDB(IDB_OLD_KEYS);
     if (state && !state.finished) {
+      if (onKeyboard.dataset.layout === "custom") {
+        onKeyboard.dataset.layout = "";
+        renderOnKeyboard();
+      }
       paintOnKeyboard();
       paintCangjieHint();
     }

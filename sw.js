@@ -20,7 +20,6 @@ const CORE_ASSETS = [
   "js/chat-mode.js?v=4900e372ab",
   "js/carousel.js?v=4900e372ab",
   "js/feedback.js?v=4900e372ab",
-  "js/word-list.js?v=4900e372ab",
   "manifest.webmanifest",
   "data/data.json",
   "data/zhuyin.json",

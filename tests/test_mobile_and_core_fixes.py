@@ -525,7 +525,7 @@ class MobileAndCoreFixes(unittest.TestCase):
         page = self.open(**PHONE)
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        self.assertEqual(page.locator(".mode-card").count(), 11, "Beta 不另外佔一張卡")
+        self.assertEqual(page.locator(".mode-card").count(), 10, "Beta 不另外佔一張卡")
         page.select_option("#chatThemeSelect", "discord", force=True)
         overlay = page.locator("#chatVersionOverlay")
         card = page.locator('.mode-card[data-mode-key="life_situations"]')
