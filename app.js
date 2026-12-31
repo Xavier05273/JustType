@@ -3,7 +3,7 @@
 
 import {
   LS_BEST, LS_HIST, LS_LAST, LS_THEME, LS_FONT, LS_ENDLESS, LS_ONKB, LS_LAYOUT, LS_DECOMP,
-  LS_CUSTOM_TEXT, LS_CHAT_THEME, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
+  LS_CUSTOM_TEXT, LS_CUSTOM_WORDS, LS_CHAT_THEME, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
   CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, PUNCT_MAP, ROUND_TARGET, MODES,
   LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
 } from "./js/constants.js?v=4900e372ab";
@@ -41,6 +41,7 @@ import {
   buildChatState, chooseReply, choicePreview, remainingReplyChars, CHAT_THEMES, normalizeChatTheme
 } from "./js/chat-mode.js?v=4900e372ab";
 
+import { parseWordList, wordListError, decodeWordFile } from "./js/word-list.js?v=4900e372ab";
 import { FEEDBACK_MAX, submitFeedback } from "./js/feedback.js?v=4900e372ab";
 
 // ---- DOM 選擇器與快取節點 ----
@@ -103,6 +104,9 @@ const customModalSub = $("#customModalSub");
 let isCustomJsonMode = false;
 let openCustomTextModal = null;
 let closeCustomTextModal = null;
+const customWordsOverlay = $("#customWordsOverlay");
+let openCustomWordsModal = null;
+let closeCustomWordsModal = null;
 let openBoshiamyModal = null;
 let closeBoshiamyModal = null;
 let closeWeaknessPage = null;
@@ -372,6 +376,8 @@ const SINGLE_TEXT_MODES = ["custom_text", "bottlenecks"];
 function getModeSettleTarget(modeKey) {
   if (SINGLE_TEXT_MODES.includes(modeKey)) return 1;
   const defaults = { words: 10, sentences: 5 };
+  // 詞表不到 10 個詞時，一輪就是整份詞表
+  if (modeKey === "custom_words") defaults.custom_words = Math.min(10, DATA.custom_words.texts.length || 1);
   const defaultVal = defaults[modeKey] !== undefined ? defaults[modeKey] : 1;
   const custom = loadJSON(LS_SETTLE_COUNT, {});
   if (custom && typeof custom[modeKey] === "number" && custom[modeKey] >= 1) {
@@ -466,6 +472,15 @@ function ensureCustomData() {
   }
 }
 
+// ---- 自訂詞表處理 ----
+function ensureCustomWords() {
+  const words = parseWordList(localStorage.getItem(LS_CUSTOM_WORDS));
+  DATA.custom_words = {
+    label: "自訂詞表",
+    texts: words.map((text, i) => ({ id: "custom-word-" + i, text }))
+  };
+}
+
 // ---- 弱點字紀錄 ----
 let weaknessSaved = Promise.resolve();
 
@@ -490,6 +505,7 @@ function interruptTyping() {
 // ---- 首頁 3D 卡片輪播 ----
 function renderHome() {
   ensureCustomData();
+  ensureCustomWords();
   const best = loadBest();
   modeGrid.innerHTML = "";
   modeGrid.style.pointerEvents = "none";
@@ -498,6 +514,7 @@ function renderHome() {
   MODES.forEach((m, idx) => {
     if (m.hidden) return;
     const isCustom = m.key === "custom_text";
+    const isCustomWords = m.key === "custom_words";
     const items = (DATA[m.dataKey] && DATA[m.dataKey].texts) || [];
     const b = best[m.key];
     const card = document.createElement("button");
@@ -505,28 +522,32 @@ function renderHome() {
     card.type = "button";
     card.dataset.modeKey = m.key;
     card.dataset.index = idx;
-    const isEmpty = isModeEmpty(m.key);
+    const isEmpty = isModeEmpty(m.key) && !isCustomWords;
     card.classList.toggle("is-empty", isEmpty);
     card.setAttribute("aria-label", m.title + (isEmpty ? "，題目準備中" : "，點擊開始練習"));
 
     const customSub = isCustom && items.length > 0
       ? `<span>長度 <strong>${Array.from(items[0].text).length} 字</strong></span>`
-      : `<span>題庫 <strong>${isCustom ? (items.length ? "已設定" : "尚未設定") : items.length + " 題"}</strong></span>`;
+      : isCustomWords && items.length > 0
+      ? `<span>詞表 <strong>${items.length} 個詞</strong></span>`
+      : `<span>題庫 <strong>${isCustom || isCustomWords ? "尚未設定" : items.length + " 題"}</strong></span>`;
+    const editLabel = isCustomWords ? "編輯詞表" : "編輯文本";
 
     card.innerHTML =
       `<span class="mode-card-bar" aria-hidden="true"></span>` +
-      (isCustom && items.length > 0 ? `<span class="mode-card-edit" title="編輯文本" aria-label="編輯文本">✎</span>` : "") +
+      ((isCustom || isCustomWords) && items.length > 0 ? `<span class="mode-card-edit" title="${editLabel}" aria-label="${editLabel}">✎</span>` : "") +
       `<h3>${m.title}</h3><p>${m.desc}</p>` +
       `<div class="mode-meta">${customSub}` +
       `<span>個人最佳 <strong>${b ? b.wpm + " 字/分 · " + b.acc + "%" : "—"}</strong></span></div>` +
       `<span class="mode-card-go">${isEmpty ? "題目準備中" : "開始挑戰 →"}</span>`;
 
-    if (isCustom) {
+    if (isCustom || isCustomWords) {
       const editBtn = card.querySelector(".mode-card-edit");
       if (editBtn) {
         editBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          openCustomTextModal();
+          if (isCustomWords) openCustomWordsModal();
+          else openCustomTextModal();
         });
       }
     }
@@ -666,6 +687,10 @@ function onCardClicked(idx) {
         return;
       }
     }
+    if (modeKey === "custom_words" && isModeEmpty(modeKey)) {
+      openCustomWordsModal();
+      return;
+    }
     if (modeKey === "life_situations") {
       chatVersionOverlay.classList.remove("hidden");
       $("#chatVersionNew").focus();
@@ -797,7 +822,8 @@ function showPractice() {
   practiceView.classList.remove("hidden");
   document.body.classList.add("is-practicing");
   if (changeCustomTextBtn) {
-    changeCustomTextBtn.classList.toggle("hidden", state.modeKey !== "custom_text");
+    changeCustomTextBtn.classList.toggle("hidden", !["custom_text", "custom_words"].includes(state.modeKey));
+    changeCustomTextBtn.textContent = state.modeKey === "custom_words" ? "更換詞表" : "更換文章";
   }
   const restartBtnEl = $("#restartBtn");
   if (restartBtnEl) {
@@ -2616,6 +2642,7 @@ function updateInert() {
     document.getElementById("resultOverlay"),
     document.getElementById("statsOverlay"),
     document.getElementById("customTextOverlay"),
+    customWordsOverlay,
     chatVersionOverlay,
     feedbackOverlay,
     document.getElementById("boshiamyImportOverlay")
@@ -2635,6 +2662,7 @@ function initModalInertObserver() {
     document.getElementById("resultOverlay"),
     document.getElementById("statsOverlay"),
     document.getElementById("customTextOverlay"),
+    customWordsOverlay,
     chatVersionOverlay,
     feedbackOverlay,
     document.getElementById("boshiamyImportOverlay")
@@ -3186,9 +3214,101 @@ function bindGlobal() {
   }
   if (changeCustomTextBtn) {
     changeCustomTextBtn.addEventListener("click", () => {
-      openCustomTextModal();
+      if (state && state.modeKey === "custom_words") openCustomWordsModal();
+      else openCustomTextModal();
     });
   }
+
+  const wordsInput = $("#customWordsInput");
+  const wordsError = $("#customWordsError");
+  const wordsFileInput = $("#wordsFileInput");
+
+  function setWordsError(msg) {
+    wordsError.textContent = msg;
+    wordsError.classList.toggle("hidden", !msg);
+    wordsInput.classList.toggle("is-invalid", !!msg);
+  }
+
+  function updateWordsMeta() {
+    setWordsError("");
+    $("#customWordsCount").textContent = `共 ${parseWordList(wordsInput.value).length.toLocaleString()} 個詞`;
+  }
+
+  openCustomWordsModal = function () {
+    wordsInput.value = localStorage.getItem(LS_CUSTOM_WORDS) || "";
+    updateWordsMeta();
+    customWordsOverlay.classList.remove("hidden");
+    setTimeout(() => wordsInput.focus(), 50);
+  };
+
+  closeCustomWordsModal = function () {
+    customWordsOverlay.classList.add("hidden");
+    if (!practiceView.classList.contains("hidden")) focusCurrent();
+  };
+
+  // 檔案內容先放進文字框讓人看過，按「開始練習」才存起來
+  async function importWordsFile(file) {
+    try {
+      const words = parseWordList(decodeWordFile(await file.arrayBuffer()));
+      if (!words.length) {
+        setWordsError("檔案裡找不到詞");
+        return;
+      }
+      wordsInput.value = words.join("\n");
+      updateWordsMeta();
+      setWordsError(wordListError(words));
+    } catch (err) {
+      setWordsError(err.message || "檔案讀取失敗，請重新嘗試");
+    }
+  }
+
+  function startCustomWords() {
+    const words = parseWordList(wordsInput.value);
+    const error = wordListError(words);
+    if (error) {
+      setWordsError(error);
+      wordsInput.focus();
+      return;
+    }
+    try {
+      localStorage.setItem(LS_CUSTOM_WORDS, words.join("\n"));
+    } catch {
+      setWordsError("瀏覽器的儲存空間不足，詞表沒有存起來");
+      return;
+    }
+    // 換了詞表就重新抽題，練到一半的這一輪不併入新詞表的成績
+    delete QUEUE.custom_words;
+    if (state && state.modeKey === "custom_words") {
+      saveWeakness(false);
+      state.sessionCompleted = 0;
+    }
+    ensureCustomWords();
+    closeCustomWordsModal();
+    startRound("custom_words");
+  }
+
+  wordsInput.addEventListener("input", updateWordsMeta);
+  // 一次貼上幾千行時，瀏覽器內建的貼上會卡住數十秒，改為直接寫入
+  wordsInput.addEventListener("paste", (e) => {
+    const text = e.clipboardData ? e.clipboardData.getData("text/plain") : "";
+    if (text.length < 2000) return;
+    e.preventDefault();
+    wordsInput.setRangeText(text, wordsInput.selectionStart, wordsInput.selectionEnd, "end");
+    updateWordsMeta();
+  });
+  $("#importWordsBtn").addEventListener("click", () => {
+    wordsFileInput.value = "";
+    wordsFileInput.click();
+  });
+  wordsFileInput.addEventListener("change", () => {
+    if (wordsFileInput.files[0]) importWordsFile(wordsFileInput.files[0]);
+  });
+  $("#startWordsBtn").addEventListener("click", startCustomWords);
+  $("#cancelWordsBtn").addEventListener("click", closeCustomWordsModal);
+  $("#closeCustomWordsBtn").addEventListener("click", closeCustomWordsModal);
+  customWordsOverlay.addEventListener("click", (e) => {
+    if (e.target === customWordsOverlay) closeCustomWordsModal();
+  });
 
   function showBoshiamyStatus(msg, type = "info") {
     if (!boshiamyStatusMsg) return;
@@ -3298,6 +3418,10 @@ function bindGlobal() {
       }
       if (customTextOverlay && !customTextOverlay.classList.contains("hidden")) {
         closeCustomTextModal();
+        return;
+      }
+      if (!customWordsOverlay.classList.contains("hidden")) {
+        closeCustomWordsModal();
         return;
       }
       if (!weaknessPage.classList.contains("hidden")) {

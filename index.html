@@ -39,6 +39,7 @@
     "支援載入 .cin 字根表與拆字輪盤輔助",
     "打字卡鍵瓶頸分析診斷",
     "自訂文章練習模式",
+    "自訂詞表匯入練習",
     "免安裝 PWA 離線可用"
   ]
 }
@@ -315,6 +316,27 @@
     <div class="modal-actions">
       <button id="startCustomBtn" class="btn primary" type="button">開始練習</button>
       <button id="cancelCustomBtn" class="btn" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<div id="customWordsOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="customWordsTitle">
+  <div class="modal custom-modal">
+    <div class="stats-modal-head">
+      <h2 id="customWordsTitle">自訂詞表</h2>
+      <button id="closeCustomWordsBtn" class="btn ghost small" type="button" aria-label="關閉視窗">✕</button>
+    </div>
+    <p class="custom-modal-sub" id="customWordsSub">每行一個詞，也可以用空格或頓號隔開。詞旁邊附的編碼會自動略過。</p>
+    <textarea id="customWordsInput" class="custom-textarea" rows="8" aria-label="詞表內容" aria-describedby="customWordsSub customWordsError" placeholder="蘋果&#10;香蕉&#10;鳳梨"></textarea>
+    <div class="custom-meta-row">
+      <span id="customWordsCount">共 0 個詞</span>
+      <button id="importWordsBtn" class="btn small" type="button">匯入檔案（.txt、.csv）</button>
+      <input type="file" id="wordsFileInput" accept=".txt,.csv,.tsv,text/plain,text/csv" class="hidden-file-input" />
+    </div>
+    <div id="customWordsError" class="custom-error hidden" role="alert"></div>
+    <div class="modal-actions">
+      <button id="startWordsBtn" class="btn primary" type="button">開始練習</button>
+      <button id="cancelWordsBtn" class="btn" type="button">取消</button>
     </div>
   </div>
 </div>

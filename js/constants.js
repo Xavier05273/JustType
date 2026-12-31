@@ -11,6 +11,7 @@ export const LS_ONKB = "tp-lite-onkb-show-v1";
 export const LS_LAYOUT = "tp-lite-onkb-layout-v1";
 export const LS_DECOMP = "tp-lite-decomp-method-v1";
 export const LS_CUSTOM_TEXT = "tp-lite-custom-text-v1";
+export const LS_CUSTOM_WORDS = "tp-lite-custom-words-v1"; // 自訂詞表，一行一個詞
 export const LS_CHAT_THEME = "tp-lite-chat-theme-v1"; // 生活情境題的聊天畫面主題
 export const LS_SETTLE_COUNT = "tp-lite-settle-counts-v1"; // 各模式結算目標題數
 
@@ -188,6 +189,7 @@ export const MODES = [
   { key: "classical_texts", title: "文言文", desc: "文以載道", dataKey: "classical_texts", color: "red" },
   { key: "general_legal_docs", title: "一般法律公文", desc: "法者，天子所與天下公共也", dataKey: "general_legal_docs", color: "slate" },
   { key: "litigation_legal_docs", title: "訴訟法律公文", desc: "你的夢想是成為書記官嗎", dataKey: "litigation_legal_docs", color: "orange" },
+  { key: "custom_words", title: "自訂詞表", desc: "匯入自己的詞，隨機抽著練", dataKey: "custom_words", color: "lime" },
   { key: "custom_text", title: "自訂文本", desc: "貼上自選文章或法條練習", dataKey: "custom_text", color: "purple" },
   // 生活情境題的新版：不另外佔一張卡，從生活情境題的彈窗進入
   { key: "life_stories", title: "生活情境題 Beta", dataKey: "life_stories", hidden: true },
