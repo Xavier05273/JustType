@@ -521,8 +521,22 @@ class MobileAndCoreFixes(unittest.TestCase):
         page.evaluate("() => startRound('words')")
         self.assertTrue(page.locator("#practiceView").is_visible())
 
+    def test_closed_beta_goes_straight_to_old_version(self):
+        page = self.open()
+        page.locator(".carousel-dot").nth(4).click()
+        page.wait_for_function("() => document.querySelector('.mode-card.m-life_situations.is-center')")
+        page.wait_for_timeout(600)
+        page.click(".mode-card.m-life_situations")
+        self.assertFalse(page.locator("#chatVersionOverlay").is_visible())
+        self.assertEqual(page.evaluate("() => getState().modeKey"), "life_situations")
+
     def test_choose_chat_version(self):
+        """新版重新開放後的選版本彈窗。"""
         page = self.open(**PHONE)
+        page.evaluate("""async () => {
+          const url = performance.getEntriesByType("resource").map((r) => r.name).find((n) => n.includes("/js/constants.js"));
+          (await import(url)).MODES.find((m) => m.key === "life_stories").closed = false;
+        }""")
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         self.assertEqual(page.locator(".mode-card").count(), 10, "Beta 不另外佔一張卡")

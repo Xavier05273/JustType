@@ -609,7 +609,7 @@ function onCardClicked(idx) {
       openCustomTextModal();
       return;
     }
-    if (modeKey === "life_situations") {
+    if (modeKey === "life_situations" && !MODES.find((m) => m.key === "life_stories").closed) {
       chatVersionOverlay.classList.remove("hidden");
       $("#chatVersionNew").focus();
       return;
