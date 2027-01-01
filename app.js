@@ -2626,7 +2626,6 @@ function bindFeedback() {
   const input = $("#feedbackText");
   $("#feedbackBtn").addEventListener("click", openFeedback);
   $("#closeFeedbackBtn").addEventListener("click", closeFeedback);
-  $("#cancelFeedbackBtn").addEventListener("click", closeFeedback);
   feedbackOverlay.addEventListener("click", (e) => {
     if (e.target === feedbackOverlay) closeFeedback();
   });
