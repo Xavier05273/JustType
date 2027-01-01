@@ -1,6 +1,6 @@
 // js/weakness.js — 弱點字：逐字觀察、防誤判濾網、累計摘要與排行
 
-import { norm } from "./constants.js?v=c9c7cbbbc8";
+import { norm } from "./constants.js?v=ebdf59e395";
 
 const DAY_MS = 86400000;
 const HAN = /\p{Script=Han}/u;

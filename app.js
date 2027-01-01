@@ -6,45 +6,45 @@ import {
   LS_CHAT_THEME, LS_SETTLE_COUNT, ANSI_KEYBOARD_ROWS, BOPOMOFO_TO_KEY, CODE_TO_KEY,
   CANGJIE_RADICAL, CANGJIE_RADICAL_TO_KEY, PUNCT_KEY_MAP, PUNCT_MAP, ROUND_TARGET, MODES,
   LEGACY_MODE_TITLES, ANIMATION_PHASE, ME, norm, escapeHtml, fmtTime
-} from "./js/constants.js?v=c9c7cbbbc8";
+} from "./js/constants.js?v=ebdf59e395";
 
 import {
   loadJSON, saveJSON, loadBest, loadHist, openIndexedDB, loadTableFromIDB, saveTableToIDB,
   fetchOrLoadCached, removeTablesFromIDB, loadBoshiamyFromIDB, saveBoshiamyToIDB,
   updateTableInIDB, IDB_KEY_BOSHIAMY, IDB_KEY_CUSTOM_CIN, IDB_KEY_ZHUYIN, IDB_KEY_CANGJIE, IDB_KEY_WEAKNESS, IDB_OLD_KEYS
-} from "./js/storage.js?v=c9c7cbbbc8";
+} from "./js/storage.js?v=ebdf59e395";
 
-import { parseCinTable, parseCustomCin, decodeCinFile } from "./js/cin-parser.js?v=c9c7cbbbc8";
-import { zhuyinAt } from "./js/zhuyin.js?v=c9c7cbbbc8";
-import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js?v=c9c7cbbbc8";
+import { parseCinTable, parseCustomCin, decodeCinFile } from "./js/cin-parser.js?v=ebdf59e395";
+import { zhuyinAt } from "./js/zhuyin.js?v=ebdf59e395";
+import { analyzeBottlenecks, generateBottleneckDrill } from "./js/bottlenecks.js?v=ebdf59e395";
 import {
   createTracker, interruptTracker, observe, trackedCells, recordCells, emptyWeakness, mergeWeakness,
   rankWeakness, WEAKNESS_VIEWS
-} from "./js/weakness.js?v=c9c7cbbbc8";
+} from "./js/weakness.js?v=ebdf59e395";
 import {
   renderResultChart, setupChartInteractions, setLastResultTelemetry, getLastResultTelemetry
-} from "./js/chart.js?v=c9c7cbbbc8";
+} from "./js/chart.js?v=ebdf59e395";
 
 import {
   buildOnKeyboard, flashKeyElement, clearKeyError, findOnKbKey, setExpectedKey,
   getCurrentExpectedKey, clearCurrentExpectedKey
-} from "./js/keyboard.js?v=c9c7cbbbc8";
+} from "./js/keyboard.js?v=ebdf59e395";
 
 import {
   DECOMP_METHODS, DECOMP_RING_STEP, DECOMP_RING_RADIUS, lookupCangjieForChar,
   radicalsForCode, suchengCodeForChar, decompositionFor, decompositionCardHTML, methodLabel, methodIndex,
   getDecompWheel, clearDecompWheel, setDecompWheelTarget, buildDecompWheel,
   updateDecompWheelCardText, setDecompWheelChar, bindDecompWheelEvents
-} from "./js/decomp-wheel.js?v=c9c7cbbbc8";
+} from "./js/decomp-wheel.js?v=ebdf59e395";
 
 import {
   buildChatState, chooseReply, choicePreview, remainingReplyChars, CHAT_THEMES, normalizeChatTheme
-} from "./js/chat-mode.js?v=c9c7cbbbc8";
+} from "./js/chat-mode.js?v=ebdf59e395";
 
 import {
   listCustomTexts, currentCustomText, selectCustomText, deleteCustomText, saveCustomText
-} from "./js/custom-texts.js?v=c9c7cbbbc8";
-import { FEEDBACK_MAX, submitFeedback } from "./js/feedback.js?v=c9c7cbbbc8";
+} from "./js/custom-texts.js?v=ebdf59e395";
+import { FEEDBACK_MAX, submitFeedback } from "./js/feedback.js?v=ebdf59e395";
 
 // ---- DOM 選擇器與快取節點 ----
 const $ = (s) => document.querySelector(s);
