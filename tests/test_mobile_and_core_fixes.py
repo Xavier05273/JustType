@@ -581,6 +581,7 @@ class MobileAndCoreFixes(unittest.TestCase):
             page.wait_for_function("i => getState().lineIdx === i && document.querySelector('.chat-draft')", arg=i)
             page.keyboard.insert_text(page.locator(".chat-draft .chat-bubble").text_content())
             page.click("#chatSendBtn")
+        self.assertFalse(any(line.endswith("。") for line in page.evaluate("() => getState().lines")), "訊息句尾不加句號")
         page.wait_for_selector("#resultOverlay:not(.hidden)", timeout=10000)
 
     def test_old_chat_input_is_joined_to_chat_window(self):
