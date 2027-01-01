@@ -1,6 +1,6 @@
 // js/custom-texts.js — 自訂文本的清單：新增、編輯、刪除，存在 localStorage
 
-import { LS_CUSTOM_TEXT, LS_CUSTOM_TEXTS } from "./constants.js?v=a3b486d41d";
+import { LS_CUSTOM_TEXT, LS_CUSTOM_TEXTS } from "./constants.js?v=7d7385faa1";
 
 export const CUSTOM_TITLE_MAX = 30;
 const TEXT_MIN = 5;
