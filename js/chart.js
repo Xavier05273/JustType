@@ -1,6 +1,6 @@
 // js/chart.js — 測驗結算圖表（平均速度與即時速度雙曲線、Tooltip）
 
-import { escapeHtml } from "./constants.js?v=3cffa02826";
+import { escapeHtml } from "./constants.js?v=a3b486d41d";
 
 const CHART_HEIGHT = 200;
 const SAMPLE_COUNT = 160;

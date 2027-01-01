@@ -7,7 +7,7 @@ import {
   PUNCT_KEY_MAP,
   CODE_TO_KEY,
   escapeHtml,
-} from "./constants.js?v=3cffa02826";
+} from "./constants.js?v=a3b486d41d";
 
 let currentExpectedKey = null;
 const flashTimeoutIds = {};
