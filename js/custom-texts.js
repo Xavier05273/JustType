@@ -52,13 +52,43 @@ export function parsePastedText(raw) {
   return { title: "", text };
 }
 
+// 很舊的版本存檔時多包了一層 JSON，整串會變成 "{\"title\":…}"；先拆掉外層
+function unwrap(raw) {
+  if (!/^\s*"\{/.test(raw)) return raw;
+  try {
+    const inner = JSON.parse(raw);
+    return typeof inner === "string" ? inner : raw;
+  } catch {
+    return raw;
+  }
+}
+
+// 很舊的版本曾借用自訂文本來放卡鍵重練。整串都是當時的存檔格式才算，
+// 使用者自己取名「卡鍵專項重練」、或內文提到這幾個字的文本不受影響
+function isOldDrill(raw) {
+  if (!raw.includes("卡鍵專項重練")) return false;
+  try {
+    const obj = JSON.parse(unwrap(raw));
+    return !!obj && obj.title === "卡鍵專項重練" && typeof obj.content === "string" && Object.keys(obj).length === 2;
+  } catch {
+    return false;
+  }
+}
+
+// 先前搬移時沒認出多包一層的卡鍵重練，誤收進清單，這裡清掉
+function removeOldDrills() {
+  const data = read();
+  const items = data.items.filter((t) => !isOldDrill(t.text));
+  if (items.length !== data.items.length) write({ ...data, items });
+}
+
 // 舊版只存一篇，搬進清單後移除；寫入成功才刪，不會弄丟
 function migrate() {
+  removeOldDrills();
   const raw = localStorage.getItem(LS_CUSTOM_TEXT);
   if (raw === null) return;
-  const { title, text } = parsePastedText(raw);
-  // 更舊的版本曾把卡鍵重練誤存成自訂文本，不搬
-  if (text && title !== "卡鍵專項重練") {
+  const { title, text } = parsePastedText(unwrap(raw));
+  if (text && !isOldDrill(raw)) {
     const data = read();
     let item = data.items.find((t) => t.text === text);
     if (!item) {
