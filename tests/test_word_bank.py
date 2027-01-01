@@ -30,6 +30,16 @@ class TestWordBank(unittest.TestCase):
         self.assertEqual([c for c in chars if not zhuyin.get(c)], [])
         self.assertEqual([c for c in chars if not cangjie.get(c)], [])
 
+    def test_chat_questions_split_into_messages(self):
+        for item in load("data.json")["life_situations"]["texts"]:
+            with self.subTest(id=item["id"]):
+                parts = re.split(r"(?:^|(?<=[。？！]))([\u4e00-\u9fff]{1,4})：", item["text"])
+                speakers, messages = parts[1::2], parts[2::2]
+                self.assertEqual(parts[0], "")
+                self.assertGreaterEqual(speakers.count("我"), 2)
+                self.assertEqual(len(set(speakers)), 2)
+                self.assertTrue(all(re.fullmatch(r"[^：]+[。？！]", m) for m in messages), messages)
+
 
 if __name__ == "__main__":
     unittest.main()

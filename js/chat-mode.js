@@ -29,9 +29,10 @@ export function buildChatState(item) {
   return { chatVisible: 0, ...takeUntilChoice([], item.script || legacyScript(item.text)) };
 }
 
-// 舊版題目是一整串文字，轉成同樣的節點
+// 日常對話的題目是一整串文字，轉成同樣的節點。
+// 句號只用來分隔訊息，聊天時一般不會打在句尾，所以顯示時拿掉
 function legacyScript(text) {
-  return parseChatMessages(text).map((s) => ({ from: s.speaker, text: text.slice(s.contentStart, s.end) }));
+  return parseChatMessages(text).map((s) => ({ from: s.speaker, text: text.slice(s.contentStart, s.end).replace(/。$/, "") }));
 }
 
 /**
