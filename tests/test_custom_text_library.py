@@ -143,6 +143,50 @@ class CustomTextLibrary(unittest.TestCase):
                 self.assertEqual(page.evaluate("() => getState().lines"), [text])
                 self.assertIsNone(page.evaluate("k => localStorage.getItem(k)", OLD_KEY))
 
+    def test_old_drill_is_never_listed(self):
+        drill = json.dumps({"title": "卡鍵專項重練", "content": "家家家"}, ensure_ascii=False)
+        wrapped = json.dumps(drill, ensure_ascii=False)
+        for old in (drill, wrapped):
+            with self.subTest(old=old):
+                page = self.open(old)
+                self.assertIn("0 篇", page.text_content(".mode-card.m-custom_text .mode-meta"))
+                self.assertIsNone(page.evaluate("k => localStorage.getItem(k)", OLD_KEY))
+
+        # 已經誤收進清單的要清掉，使用者自己的文本全部留著
+        mine = [
+            {"id": "a", "title": "卡鍵專項重練", "text": "我自己取這個名稱的文章"},
+            {"id": "b", "title": "筆記", "text": "內文提到卡鍵專項重練這幾個字"},
+            {"id": "c", "title": "資料", "text": json.dumps({"title": "卡鍵專項重練", "content": "我的", "note": "x"}, ensure_ascii=False)},
+        ]
+        bad = {"id": "x", "title": wrapped[:15] + "…", "text": wrapped}
+        page = self.open()
+        page.evaluate("([k, v]) => localStorage.setItem(k, v)", [KEY, json.dumps({"items": [bad, *mine], "currentId": "x"})])
+        page.reload()
+        page.wait_for_selector(".mode-card.is-center")
+        saved = page.evaluate("k => JSON.parse(localStorage.getItem(k)).items", KEY)
+        self.assertEqual(saved, mine)
+
+    def test_old_double_encoded_text_is_unwrapped(self):
+        page = self.open(json.dumps(json.dumps({"title": "舊名稱", "content": "舊版的內文"})))
+        self.open_modal(page)
+        self.assertEqual(self.titles(page), ["舊名稱"])
+
+    def test_drill_does_not_touch_custom_texts(self):
+        page = self.open("原本的文章內容")
+        stored = "() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k.includes('custom-text')))"
+        before = page.evaluate(stored)
+        self.assertIn("原本的文章內容", before)
+        page.evaluate("() => startBottlenecksPractice([{ char: '家' }])")
+        self.assertEqual(page.evaluate("() => [getState().modeKey, getState().lines[0]]"), ["bottlenecks", "家家家"])
+        self.assertEqual(page.inner_text("#practiceTitle"), "卡鍵專項重練")
+        self.assertFalse(page.locator("#changeCustomTextBtn").is_visible())
+        page.keyboard.insert_text("家家家")
+        page.wait_for_selector("#resultOverlay:not(.hidden)")
+        page.click("#homeBtn")
+        self.open_modal(page)
+        self.assertEqual(self.titles(page), ["原本的文章內容"])
+        self.assertEqual(page.evaluate(stored), before)
+
     def test_unsaved_changes_ask_before_closing(self):
         page = self.open("原本的文章內容")
         self.open_modal(page)
